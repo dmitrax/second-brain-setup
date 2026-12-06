@@ -1148,6 +1148,20 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
   `-v` value, a variable handed to it, and a function forwarding its Nth argument, derived
   from the code rather than listed — and finds the 08-20 defect on the code before its fix.
   [[awk-v-interprets-escapes-in-the-value-so-the-regex-engine-never-sees-the-backslash]]
+- **`awk` is not gawk, and two of its differences are silent.** Debian and Ubuntu ship
+  `mawk` as `awk`; macOS ships the one true awk. Measured 2026-12-06 on the first
+  Debian-family run, where the gate went red in places green for months on gawk machines.
+  (1) **The order of evaluation is the awk's:** `got[k] = (k in got) ? got[k] "," e : e`
+  is right under gawk only — mawk, the one true awk and busybox create `got[k]` before the
+  test runs, so every list opened with a comma and `catalog`/`notes-for` printed
+  `superseded→,decision-x` to every such user. Test in its own branch, assign in another.
+  Checked by preflight 70, with its premise run on the machine's awk.
+  (2) **A character class is not a character class in mawk:** it ignores the locale, so
+  `[А-Яа-яЁё]` matches any non-ASCII byte under ANY `LANG` — the locale self-test, which
+  probes grep, cannot see it. An awk that must recognise Cyrillic tests the lead byte
+  `[\320\321]` under `LC_ALL=C`, which means the same in every awk. Checked by preflight 32
+  and 36, whose negative test is a Russian comment AND an em dash: the first must go red,
+  the second must not.
 - **Permission to push is given to a session; the repository exercises it — so the save names
   what a push would carry.** `git push` is indivisible: it carries every commit on the
   branch. Measured on the Mac 2026-09-15, 18 of 336 pushes carried another project's
