@@ -2741,8 +2741,14 @@ _fm_refs() {   # [-j] <file> <key>...
         function add(k, e) {
             e = clean(e)
             if (e == "") return
-            if (join) got[k] = (k in got) ? got[k] "," e : e
-            else printf "%s\t%s\n", k, e
+            # Never `got[k] = (k in got) ? ... : e`: whether the left-hand element exists
+            # before the right-hand test runs is up to the awk. gawk evaluates the right
+            # side first; mawk (stock awk on Debian and Ubuntu), the one true awk and
+            # busybox create the element first, so the test is always true and every
+            # list opens with a comma — `superseded→,decision-x`. Measured 2026-12-06.
+            if (!join) printf "%s\t%s\n", k, e
+            else if (k in got) got[k] = got[k] "," e
+            else got[k] = e
         }
         BEGIN { nk = split(keys, K, " ") }
         NR == 1 && !/^---[[:space:]]*$/ { exit }
