@@ -2742,10 +2742,10 @@ _fm_refs() {   # [-j] <file> <key>...
             e = clean(e)
             if (e == "") return
             # Never `got[k] = (k in got) ? ... : e`: whether the left-hand element exists
-            # before the right-hand test runs is up to the awk. gawk evaluates the right
-            # side first; mawk (stock awk on Debian and Ubuntu), the one true awk and
-            # busybox create the element first, so the test is always true and every
-            # list opens with a comma — `superseded→,decision-x`. Measured 2026-12-06.
+            # before the right-hand test runs is up to the awk. gawk and macOS
+            # /usr/bin/awk evaluate the right side first; mawk (stock awk on Debian and
+            # Ubuntu) and busybox create the element first, so the test is always true and
+            # every list opens with a comma — `superseded→,decision-x`. Measured 2026-12-06.
             if (!join) printf "%s\t%s\n", k, e
             else if (k in got) got[k] = got[k] "," e
             else got[k] = e

@@ -5823,12 +5823,15 @@ fi
 
 # ─── 70. An awk assignment never tests the array element it is creating ──────
 # `got[k] = (k in got) ? got[k] "," e : e` reads as "append, or start the list" and is
-# right under gawk only: POSIX leaves the order of evaluation open, and mawk (the stock
-# awk of Debian and Ubuntu), the one true awk and busybox create `got[k]` BEFORE the test
-# on the right runs, so the test is always true and every list opens with a comma.
+# right only where the awk happens to evaluate the right side first: POSIX leaves the order
+# open, and mawk (the stock awk of Debian and Ubuntu) and busybox create `got[k]` BEFORE the
+# test on the right runs, so the test is always true and every list opens with a comma.
 # Measured 2026-12-06 on the first Debian-family machine: `catalog` printed
 # `superseded→,decision-in-force` and `notes-for` the same, while the gate had been green
-# for months on machines whose `awk` was gawk. Checks 47 and 66 went red there on their
+# for months on gawk and on macOS `/usr/bin/awk` — the one true awk 20200816, which also
+# evaluates the right side first (measured the same day on Darwin: the pre-fix `catalog`
+# was byte-identical to the fixed one). Never name "the one true awk" as a whole: the one
+# version measured directly does not reproduce, and Debian's `nawk` may resolve to mawk. Checks 47 and 66 went red there on their
 # own — the fixtures had force, they had simply never met this awk. The rule needs no
 # judgement: test first, assign in a separate branch.
 missing=""
@@ -5874,7 +5877,7 @@ rm -rf "$ae_fx"
 # the scan above — and is also the form the scan does NOT see: it reads the inline test only.
 [ "$(awk 'function has(a, k) { return (k in a) }
           BEGIN { g["k"] = has(g, "k") ? "seen" : "fresh"; print g["k"] }' 2>/dev/null)" = "seen" ] ||
-    gap "the premise of check 70 — this awk evaluates the right side first, so the rule is defensive here; it reproduces under mawk, the one true awk and busybox"
+    gap "the premise of check 70 — this awk evaluates the right side first, so the rule is defensive here; it reproduces under mawk and busybox, not under macOS /usr/bin/awk"
 if [ -n "$missing" ]; then
     fail "an awk assignment tests the array element it is creating — the answer depends on the awk" "$missing"
 else

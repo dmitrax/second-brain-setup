@@ -1150,11 +1150,14 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
   [[awk-v-interprets-escapes-in-the-value-so-the-regex-engine-never-sees-the-backslash]]
 - **`awk` is not gawk, and two of its differences are silent.** Debian and Ubuntu ship
   `mawk` as `awk`; macOS ships the one true awk. Measured 2026-12-06 on the first
-  Debian-family run, where the gate went red in places green for months on gawk machines.
+  Debian-family run, where the gate went red in places green for months on gawk and macOS.
   (1) **The order of evaluation is the awk's:** `got[k] = (k in got) ? got[k] "," e : e`
-  is right under gawk only — mawk, the one true awk and busybox create `got[k]` before the
-  test runs, so every list opened with a comma and `catalog`/`notes-for` printed
-  `superseded→,decision-x` to every such user. Test in its own branch, assign in another.
+  is right only where the awk evaluates the right side first — gawk, and macOS
+  `/usr/bin/awk` (measured 2026-12-06: the pre-fix code printed byte-identical output there).
+  mawk and busybox create `got[k]` before the test runs, so every list opened with a comma
+  and `catalog`/`notes-for` printed `superseded→,decision-x` to every Debian/Ubuntu user.
+  Never write "the one true awk" as one behaviour: the one version measured directly does
+  not reproduce, and Debian's `nawk` may be an alternative pointing at mawk. Test in its own branch, assign in another.
   Checked by preflight 70, with its premise run on the machine's awk.
   (2) **A character class is not a character class in mawk:** it ignores the locale, so
   `[А-Яа-яЁё]` matches any non-ASCII byte under ANY `LANG` — the locale self-test, which
