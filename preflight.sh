@@ -156,6 +156,12 @@ fi
 # provisioning below (check 7) and the empty-input rule (check 14).
 # Detected by behaviour, not by reading $LANG: the variable can name a locale the
 # machine does not actually have, and it is the behaviour that the checks depend on.
+# "Same in awk" held only for gawk. mawk, the stock awk of Debian and Ubuntu, ignores the
+# locale altogether and reads the class as bytes under any LANG, so checks 32 and 36
+# flagged every em dash as Russian — measured 2026-12-06, the first Debian-family run.
+# Their awk programs therefore test bytes under LC_ALL=C: `[\320\321]` is the lead byte
+# of every Cyrillic letter, U+0400-U+047F, and means the same thing in every awk.
+# This self-test still guards the class where it remains — grep and the `case` glob.
 if grep -qE '[А-Яа-яЁё]' <<<"$(printf 'caf\303\251')"; then   # \ooo is POSIX, \xHH is not
     echo -e "${RED}✗${NC} the locale makes [А-Яа-яЁё] match any non-ASCII byte"
     echo "  Checks 32 and 33 would flag 'café' and 'Müller' as Russian."
@@ -2068,7 +2074,7 @@ scanned=0
 for f in "$SCRIPT_DIR"/lib/*.sh; do
     [ -f "$f" ] || continue
     scanned=$((scanned + 1))
-    h=$(awk '
+    h=$(LC_ALL=C awk '
         # heredocs are usage text, scanned the same way; comments are check 32.
         /^[[:space:]]*#/ { next }
         /(printf|echo)[[:space:]]/ {
@@ -2077,7 +2083,7 @@ for f in "$SCRIPT_DIR"/lib/*.sh; do
             # literals /.../ and the bracketed alternations they live in.
             gsub(/\/[^\/]*\//, "", t)
             gsub(/~[[:space:]]*\/[^\/]*\//, "", t)
-            if (t ~ /[А-Яа-яЁё]/) print FILENAME ":" FNR ": " $0
+            if (t ~ /[\320\321]/) print FILENAME ":" FNR ": " $0
         }
     ' "$f")
     [ -n "$h" ] && missing+="$(printf '%s\n' "$h" | sed 's|.*/||; s/^/    /')"$'\n'
@@ -2273,7 +2279,7 @@ for f in "$SCRIPT_DIR/install.sh" "$SCRIPT_DIR/update.sh" "$SCRIPT_DIR"/lib/*.sh
     # QUOTE the Russian section names the code searches for ("Завершено", "В работе"),
     # and documenting that boundary must not itself count as a violation — the same
     # reason strip_inline_code exists for the markdown checks.
-    h=$(awk '
+    h=$(LC_ALL=C awk '
         /<<[[:space:]]*.?(EOF|USAGE|LY|PY)/ { inhd = 1; next }
         /^[[:space:]]*(EOF|USAGE|LY|PY)[[:space:]]*$/ { inhd = 0; next }
         !inhd && /^[[:space:]]*#/ {
@@ -2281,7 +2287,7 @@ for f in "$SCRIPT_DIR/install.sh" "$SCRIPT_DIR/update.sh" "$SCRIPT_DIR"/lib/*.sh
             gsub(/"[^"]*"/, "", t)
             gsub(/`[^`]*`/, "", t)
             gsub(/[^ \t]+\.md/, "", t)      # a filename, not prose — same as in commits
-            if (t ~ /[А-Яа-яЁё]/) print FILENAME ":" FNR ": " $0
+            if (t ~ /[\320\321]/) print FILENAME ":" FNR ": " $0
         }
     ' "$f")
     [ -n "$h" ] && missing+="$(printf '%s\n' "$h" | sed 's|.*/||; s/^/    /')"$'\n'
@@ -2289,9 +2295,9 @@ done
 for f in "$SCRIPT_DIR/SKILL.md" "$SCRIPT_DIR"/commands/*.md; do
     [ -f "$f" ] || continue
     scanned=$((scanned + 1))
-    h=$(awk '
+    h=$(LC_ALL=C awk '
         /^[[:space:]]*```/ { inb = !inb; lang = inb ? substr($0, 4) : ""; next }
-        inb && lang ~ /^(bash|sh)/ && /^[[:space:]]*#/ && /[А-Яа-яЁё]/ {
+        inb && lang ~ /^(bash|sh)/ && /^[[:space:]]*#/ && /[\320\321]/ {
             print FILENAME ":" FNR ": " $0 }
     ' "$f")
     [ -n "$h" ] && missing+="$(printf '%s\n' "$h" | sed 's|.*/||; s/^/    /')"$'\n'
@@ -2338,12 +2344,12 @@ done
 # Backtick spans are stripped for the same reason as in comments: a label may have to
 # quote the Russian section name its check is about.
 scanned=$((scanned + 1))
-h=$(awk '
+h=$(LC_ALL=C awk '
     match($0, /^[[:space:]]*(pass|fail) "/) {
         t = substr($0, RSTART + RLENGTH)
         sub(/".*/, "", t)
         gsub(/`[^`]*`/, "", t)
-        if (t ~ /[А-Яа-яЁё]/) print FILENAME ":" FNR ": " $0
+        if (t ~ /[\320\321]/) print FILENAME ":" FNR ": " $0
     }
 ' "$SCRIPT_DIR/preflight.sh")
 [ -n "$h" ] && missing+="$(printf '%s\n' "$h" | sed 's|.*/||; s/^/    /')"$'\n'
@@ -2427,6 +2433,11 @@ fi
 missing=""
 scanned=0
 PD_U=$(basename "$HOME")
+# The user name is matched as a whole path segment, never as a prefix. `grep -F "/$PD_U"`
+# went red on 2026-12-06 on a machine whose user is `dima`: it matched
+# `_arch/dimarch`, a vault project name the docs cite, in three files. The name is
+# escaped, because it is input and becomes a pattern.
+PD_U_RE=$(printf '%s' "$PD_U" | sed 's/[][\.*^$+?(){}|/]/\\&/g')
 # The machine name comes from whichever source this system HAS. `hostname` is not a given:
 # measured 2026-08-19 on Arch, there is no `hostname` binary at all — PD_HN came out empty,
 # the guard below skipped the machine-name scan, and the check still printed "no personal
@@ -2448,7 +2459,7 @@ else
         [ -f "$SCRIPT_DIR/$f" ] || continue
         scanned=$((scanned + 1))
         h=""
-        [ -n "$PD_U" ] && grep -qF "/$PD_U" "$SCRIPT_DIR/$f" 2>/dev/null && h="${h}the user's home path; "
+        [ -n "$PD_U" ] && grep -qE "/${PD_U_RE}([^A-Za-z0-9_-]|\$)" "$SCRIPT_DIR/$f" 2>/dev/null && h="${h}the user's home path; "
         [ -n "$PD_HN" ] && [ ${#PD_HN} -ge 4 ] && grep -qiF "$PD_HN" "$SCRIPT_DIR/$f" 2>/dev/null && h="${h}the machine name; "
         grep -qE '[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-z]{2,}' "$SCRIPT_DIR/$f" 2>/dev/null && h="${h}e-mail; "
         grep -qE "$PD_KEY" "$SCRIPT_DIR/$f" 2>/dev/null && h="${h}looks like a key or token; "
@@ -5803,6 +5814,66 @@ if [ -n "$missing" ]; then
     fail "_PROJECT.md's reading weight goes unmeasured" "$missing"
 else
     pass "_PROJECT.md is weighed whole in bytes, by prose-budget and by the lint"
+fi
+
+# ─── 70. An awk assignment never tests the array element it is creating ──────
+# `got[k] = (k in got) ? got[k] "," e : e` reads as "append, or start the list" and is
+# right under gawk only: POSIX leaves the order of evaluation open, and mawk (the stock
+# awk of Debian and Ubuntu), the one true awk and busybox create `got[k]` BEFORE the test
+# on the right runs, so the test is always true and every list opens with a comma.
+# Measured 2026-12-06 on the first Debian-family machine: `catalog` printed
+# `superseded→,decision-in-force` and `notes-for` the same, while the gate had been green
+# for months on machines whose `awk` was gawk. Checks 47 and 66 went red there on their
+# own — the fixtures had force, they had simply never met this awk. The rule needs no
+# judgement: test first, assign in a separate branch.
+missing=""
+ae_scan() {   # <file> — one line per assignment whose right side tests its own array
+    awk '
+    /^[[:space:]]*#/ { next }
+    {
+        s = $0
+        while (match(s, /[A-Za-z_][A-Za-z0-9_]*[[][^]]*[]][[:space:]]*=[^=]/)) {
+            a = substr(s, RSTART, RLENGTH); sub(/[[].*/, "", a)
+            rest = substr(s, RSTART + RLENGTH - 1); sub(/;.*/, "", rest)
+            if (index(rest, " in " a ")") || index(rest, " in " a " ")) {
+                print FILENAME ":" FNR ": " $0; break
+            }
+            s = substr(s, RSTART + RLENGTH)
+        }
+    }' "$1"
+}
+ae_n=0
+for ae_f in "$SCRIPT_DIR/lib/brain.sh" "$SCRIPT_DIR/preflight.sh" "$SCRIPT_DIR/install.sh" "$SCRIPT_DIR/update.sh"; do
+    [ -f "$ae_f" ] || { missing+="  $(basename "$ae_f") is missing — empty input, not a clean repo"$'\n'; continue; }
+    ae_n=$((ae_n + 1))
+    ae_hits=$(ae_scan "$ae_f") || missing+="  the scan did not run on $(basename "$ae_f")"$'\n'
+    [ -n "$ae_hits" ] && missing+="$(printf '%s\n' "$ae_hits" | sed "s|^$SCRIPT_DIR/|  |")"$'\n'
+done
+[ "$ae_n" -eq 4 ] || missing+="  scanned $ae_n of 4 scripts"$'\n'
+# The scan has force only if it finds the 12-06 shape and passes its fix. The membership
+# test is assembled from pieces, or this file would carry the very line the scan reports.
+ae_fx=$(mktemp -d)
+ae_in=" in"
+printf '%s\n' "    if (join) got[k] = (k$ae_in got) ? got[k] \",\" e : e" \
+    "    else if (k$ae_in got) got[k] = got[k] \",\" e" '    else got[k] = e' \
+    "    seen[\$1] = 1; n = (x$ae_in seen) ? 1 : 0" > "$ae_fx/s.sh"
+ae_hits=$(ae_scan "$ae_fx/s.sh")
+grep -qFe 's.sh:1:' <<<"$ae_hits" ||
+    missing+="  the scan does not find the 12-06 shape on a fixture that carries it"$'\n'
+[ "$(grep -c . <<<"$ae_hits")" -eq 1 ] ||
+    missing+="  the scan reports $(grep -c . <<<"$ae_hits") findings on a fixture with 1 — a test in its own branch is the fix"$'\n'
+rm -rf "$ae_fx"
+# The premise, run rather than trusted: under an awk that evaluates the right side first
+# the rule is defensive here, and that is a coverage statement, not a pass. The probe tests
+# membership through a function, which reproduces identically and keeps this line out of
+# the scan above — and is also the form the scan does NOT see: it reads the inline test only.
+[ "$(awk 'function has(a, k) { return (k in a) }
+          BEGIN { g["k"] = has(g, "k") ? "seen" : "fresh"; print g["k"] }' 2>/dev/null)" = "seen" ] ||
+    gap "the premise of check 70 — this awk evaluates the right side first, so the rule is defensive here; it reproduces under mawk, the one true awk and busybox"
+if [ -n "$missing" ]; then
+    fail "an awk assignment tests the array element it is creating — the answer depends on the awk" "$missing"
+else
+    pass "no awk assignment tests the element it creates — the order of evaluation is left to no awk"
 fi
 
 echo -e "${BLUE}[2/3] Scripts${NC}"
