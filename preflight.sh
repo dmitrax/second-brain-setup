@@ -763,6 +763,63 @@ if [ -f "$LIBSH" ]; then
     # A non-existent path must be refused, or "synced" would mean "did nothing".
     bash "$LIBSH" vault-sync "$TMPLIB/nope" >/dev/null 2>&1 &&
         problems+="vault-sync accepted a path that does not exist"$'\n'
+    # A conflict mid-rebase stops the write — exit 3 — wherever git keeps the rebase: in
+    # `.git/` of an ordinary clone, and behind a gitfile in a worktree or a submodule, where
+    # `$vault/.git/rebase-merge` does not exist. This branch had no fixture at all until
+    # 2026-12-07, and the gitfile vault fell into "remote unreachable, proceed unsynced".
+    # The user's own git config is kept out: a signing or hook setting would fail the
+    # fixture for a reason that is not the code's.
+    vs_env() { env HOME="$TMPLIB" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
+        GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t "$@"; }
+    vs="$TMPLIB/vs"
+    if mkdir -p "$vs" && vs_env git init -q --bare "$vs/r.git" &&
+       vs_env git --git-dir="$vs/r.git" symbolic-ref HEAD refs/heads/main &&
+       vs_env git init -q "$vs/a" && printf 'base\n' > "$vs/a/f" &&
+       vs_env git -C "$vs/a" add f && vs_env git -C "$vs/a" commit -qm base &&
+       vs_env git -C "$vs/a" push -q "$vs/r.git" HEAD:refs/heads/main 2>/dev/null &&
+       vs_env git clone -q "$vs/r.git" "$vs/plain" 2>/dev/null &&
+       vs_env git clone -q "$vs/r.git" "$vs/gf" 2>/dev/null &&
+       printf 'mine\n' > "$vs/plain/f" && vs_env git -C "$vs/plain" commit -qam mine &&
+       printf 'mine\n' > "$vs/gf/f" && vs_env git -C "$vs/gf" commit -qam mine &&
+       mv "$vs/gf/.git" "$vs/gf.gitdir" && printf 'gitdir: %s\n' "$vs/gf.gitdir" > "$vs/gf/.git" &&
+       printf 'theirs\n' > "$vs/a/f" && vs_env git -C "$vs/a" commit -qam theirs &&
+       vs_env git -C "$vs/a" push -q "$vs/r.git" HEAD:refs/heads/main 2>/dev/null; then
+        for vs_v in plain gf; do
+            vs_env bash "$LIBSH" vault-sync "$vs/$vs_v" >/dev/null 2>&1; vs_rc=$?
+            [ "$vs_rc" -eq 3 ] ||
+                problems+="vault-sync returned $vs_rc on a $vs_v vault stopped mid-rebase, and a conflict is 3"$'\n'
+        done
+        # The other way to leave markers: an UNCOMMITTED edit that `--autostash` cannot put
+        # back. git exits 0 there, so only the tree tells. The clean pop is the control —
+        # without it, "every autostash is a conflict" would pass the same assertions.
+        if vs_env git clone -q "$vs/r.git" "$vs/stash" 2>/dev/null &&
+           vs_env git clone -q "$vs/r.git" "$vs/clean" 2>/dev/null &&
+           printf 'uncommitted\n' > "$vs/stash/f" && printf 'uncommitted\n' > "$vs/clean/f" &&
+           printf 'other\n' > "$vs/a/g" && vs_env git -C "$vs/a" add g &&
+           vs_env git -C "$vs/a" commit -qm other &&
+           vs_env git -C "$vs/a" push -q "$vs/r.git" HEAD:refs/heads/main 2>/dev/null; then
+            vs_env bash "$LIBSH" vault-sync "$vs/clean" >/dev/null 2>&1; vs_rc=$?
+            [ "$vs_rc" -eq 0 ] ||
+                problems+="vault-sync returned $vs_rc when the autostash re-applied cleanly, and that is a sync"$'\n'
+            printf 'theirs again\n' > "$vs/a/f" && vs_env git -C "$vs/a" commit -qam again &&
+                vs_env git -C "$vs/a" push -q "$vs/r.git" HEAD:refs/heads/main 2>/dev/null
+            vs_err=$(vs_env bash "$LIBSH" vault-sync "$vs/stash" 2>&1 >/dev/null); vs_rc=$?
+            [ "$vs_rc" -eq 3 ] ||
+                problems+="vault-sync returned $vs_rc when the autostash left conflict markers, and a conflict is 3"$'\n'
+            # A 3 must say how to get out of it, or the vault cannot be saved into again.
+            grep -qFe 'git add' <<<"$vs_err" ||
+                problems+="vault-sync stopped on unmerged files without saying how to clear them"$'\n'
+            grep -qFe 'autostash' <<<"$vs_err" ||
+                problems+="vault-sync did not say the edits that failed to re-apply are in the stash"$'\n'
+            vs_env bash "$LIBSH" vault-sync "$vs/stash" >/dev/null 2>&1; vs_rc=$?
+            [ "$vs_rc" -eq 3 ] ||
+                problems+="vault-sync returned $vs_rc on the next run over the same markers, and a conflict is 3"$'\n'
+        else
+            problems+="vault-sync: could not build the autostash fixture — that branch went untested"$'\n'
+        fi
+    else
+        problems+="vault-sync: could not build the mid-rebase fixture — the conflict branch went untested"$'\n'
+    fi
     rm -rf "$TMPLIB"
     if [ -n "$problems" ]; then
         fail "lib/brain.sh: vault-sync/stamp-field misbehave" "$problems"

@@ -150,7 +150,15 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
   three such files conflicted at once: an unreachable remote must **not** block the save
   (warn in one line and proceed — an unsaved session is a worse loss than a deferred sync),
   and a conflict mid-rebase must stop the write entirely, or the markers land inside the
-  notes themselves. A sync step placed after the first write is not a weaker version of
+  notes themselves. Where the rebase sits is asked of git (`rev-parse --git-path`), never
+  guessed as `$VAULT/.git/…`: in a worktree or a submodule `.git` is a file, and the guess
+  sent a vault stopped mid-rebase into the proceed-unsynced branch (found 2026-12-07; the
+  conflict branch had no fixture until then). **And a rebase is not the only way to leave
+  markers:** an `--autostash` pop that conflicts exits 0 with `UU` in the tree, and the next
+  `pull` refuses the unmerged file without a rebase — so the old code said "synced" once and
+  "offline, proceed" ever after. Unmerged paths are a conflict whatever git returned, and
+  the refusal says how to clear it. Checked by preflight 4c, on both shapes, with a clean
+  pop as the control. A sync step placed after the first write is not a weaker version of
   this rule, it is inert — preflight 12 checks presence, `timeout`, and that ordering
   for **all four** commands (until v1.7.0 it checked only `/brain-save`, so the gap
   between the rule and its one implementation was machine-invisible).

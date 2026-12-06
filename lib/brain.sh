@@ -1416,20 +1416,49 @@ vault_sync() {
     last=$(echo "$out" | grep -v '^[[:space:]]*$' | tail -1)
     [ -n "$last" ] || last="git exited $rc with no output (timeout?)"
 
-    if [ $rc -eq 0 ]; then
-        echo "$last"
-        return 0
-    fi
     # Mid-rebase means the conflict must stop the write entirely: writing into a
     # tree that is mid-rebase mixes two sessions into one unreviewable diff and
     # lands conflict markers inside the notes themselves.
-    if [ -d "$vault/.git/rebase-merge" ] || [ -d "$vault/.git/rebase-apply" ]; then
+    # Where the rebase lives is git's answer, never `$vault/.git/...`: in a worktree or a
+    # submodule `.git` is a FILE pointing elsewhere, the guessed path never exists, and
+    # until 2026-12-07 such a vault fell through to "proceed unsynced" — exit 2, a session
+    # writing into a tree stopped mid-rebase. `--git-path` is relative to the vault for an
+    # ordinary clone and absolute behind a gitfile, so both are resolved here.
+    rb_merge=$(git -C "$vault" rev-parse --git-path rebase-merge 2>/dev/null)
+    rb_apply=$(git -C "$vault" rev-parse --git-path rebase-apply 2>/dev/null)
+    case "$rb_merge" in /*) ;; ?*) rb_merge="$vault/$rb_merge" ;; esac
+    case "$rb_apply" in /*) ;; ?*) rb_apply="$vault/$rb_apply" ;; esac
+    if { [ -n "$rb_merge" ] && [ -d "$rb_merge" ]; } || { [ -n "$rb_apply" ] && [ -d "$rb_apply" ]; }; then
         echo "CONFLICT: rebase stopped, vault is mid-rebase — write nothing" >&2
         # Order matters: `>&2` first (fd1 := current fd2), then silence fd2.
         # Written `2>/dev/null >&2` the list would be copied into the already
         # redirected fd2 — i.e. into /dev/null — and vanish without a trace.
         git -C "$vault" diff --name-only --diff-filter=U >&2 2>/dev/null
         return 3
+    fi
+    # Unmerged paths stop the write too, WHATEVER git returned — the rebase is not the only
+    # way to leave markers in the tree. `--autostash` re-applies local changes after a
+    # rebase that succeeded; when that pop conflicts, git exits 0, leaves `UU` in the tree
+    # and keeps the changes in the stash. And on the next run `pull` refuses the unmerged
+    # file without starting a rebase, so the same tree then read as "remote unreachable".
+    # Measured 2026-12-07: rc 0 with markers in the note, then rc 2 on every later run —
+    # a session wrote on top of conflict markers, told first "synced", then "offline".
+    unmerged=$(git -C "$vault" diff --name-only --diff-filter=U 2>/dev/null)
+    if [ -n "$unmerged" ]; then
+        echo "CONFLICT: unmerged files in the vault — write nothing" >&2
+        printf '%s\n' "$unmerged" >&2
+        # The way out, because a 3 nobody can clear is a vault nobody can save into: it stays
+        # 3 until every path is `git add`ed, including after the markers were fixed in an
+        # editor. The stash hint reads the NEWEST entry only — git keeps an autostash after a
+        # conflicting pop, so a glob over the whole list would cite one from weeks ago.
+        echo "to clear: resolve the markers in each path above, then git add it" >&2
+        [ "$(git -C "$vault" stash list --max-count=1 --format=%gs 2>/dev/null)" = "autostash" ] &&
+            echo "the newest stash entry is an autostash: edits that did not re-apply are there too — git stash drop it once resolved" >&2
+        return 3
+    fi
+    if [ $rc -eq 0 ]; then
+        echo "$last"
+        return 0
     fi
     # Anything else (offline, DNS, auth, timeout) must not block the save: an
     # unsaved session is a worse loss than a deferred sync, and the push at the

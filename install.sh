@@ -205,7 +205,9 @@ fi
 
 # ─── Git initialisation ──────────────────────────────────────────────────────
 echo ""
-if [ ! -d "$VAULT/.git" ]; then
+# `-e`, not `-d`: a vault that is a git worktree or a submodule carries `.git` as a FILE,
+# and `-d` offered to `git init` over a repository that already exists.
+if [ ! -e "$VAULT/.git" ]; then
     ask "Initialise Git in the vault? (y/n): " INIT_GIT
     if [ "$INIT_GIT" = "y" ]; then
         cd "$VAULT"
