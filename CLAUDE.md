@@ -1200,6 +1200,14 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
   keep `.venv/` in `.gitignore`. This is a dev-only dependency of the release gate and
   does not touch the package's "no external dependencies" claim — `install.sh` ships
   `SKILL.md` and `commands/` only, never `preflight.sh`.
+  **The rule binds a tool the check READS ITS SUBJECT with, not one its premise runs in.**
+  Without PyYAML check 7 parses nothing, so its green would be a lie; without `zsh` check
+  13 still reads every file it owes, and only the premise — a failure that happens IN
+  `zsh` — cannot be reproduced. That is a coverage gap, confessed through `gap()`, as
+  check 53 does for a bash that will not reproduce its premise. Check 13 failed on a
+  missing `zsh` until 2026-12-06, and on the first bash-only machine the gate stayed red
+  demanding a shell the package does not need: the package runs on bash and on zsh, and
+  the gate must not make either one a dependency.
 - **An instruction that names a record's FORMAT must also name its ADDRESS, and the
   address belongs in code.** Prose can specify what a line looks like; it cannot specify
   where the line goes, because "where" is re-derived by every session and appending is

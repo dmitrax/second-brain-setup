@@ -1436,10 +1436,15 @@ grep -qF 'LC_ALL=C grep -rF' "$SCRIPT_DIR/SKILL.md" ||
 grep -qF 'Not with `-i` on Cyrillic' "$SCRIPT_DIR/SKILL.md" ||
     missing+="SKILL.md: the C pin is prescribed without its exception — under C, -i stops folding Cyrillic"$'\n'
 # Premise, not prose: assert the two outcomes on this machine rather than trusting the
-# paragraph. Absence of zsh fails instead of skipping — "the shell is missing" and "the rule
-# holds" are different facts, and only one is worth a green (same class as check 7's PyYAML).
+# paragraph. Where zsh is absent the premise is a coverage GAP, not a failure. Until
+# 2026-12-06 it failed, by analogy with check 7's PyYAML, and the analogy was wrong:
+# PyYAML is how check 7 reads its SUBJECT, so without it nothing was checked; zsh is only
+# where this rule's failure HAPPENS, and every half of the check that reads the repo runs
+# without it. A red here demanded a shell the package does not need — measured on the first
+# Debian-family machine, bash only, where the gate stayed red over nothing the repo held.
+# The gap is confessed from this branch, the one where the work did not happen (check 49).
 if ! command -v zsh >/dev/null 2>&1; then
-    missing+="zsh is absent — the premise of the quoting rule cannot be verified here"$'\n'
+    gap "the premise of check 13 — no zsh on this machine, so the cancelled unquoted glob cannot be reproduced; run where zsh is the session shell, as on macOS"
 else
     zg=$(mktemp -d)
     printf 'colima\n' > "$zg/a.md"
