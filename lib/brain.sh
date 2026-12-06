@@ -188,6 +188,8 @@ usage: brain.sh <command> [args]
                                on 2026-08-18 gate 3 was declared closed by the session that
                                had written the code. Not part of preflight.sh on purpose:
                                that stays repo-only and must run where no vault exists.
+                               Run it from a CLONE of the package repository: the installed
+                               copy has no git history and answers gate 3 with MISSING.
                                exit 0 both gates answered · 2 one is not met · 1 cannot read
   rename <vault> <old-rel-path> <new-rel-path> [--apply]
                                rename a wiki note and repoint every link form to it —
@@ -242,7 +244,9 @@ release_check() {
     vault="${1:-}"
     [ -d "$vault" ] || { echo "release-check: no vault at '${vault:-}'" >&2; return 1; }
     repo=$(cd "$(dirname "$0")/.." 2>/dev/null && pwd)
-    [ -d "$repo/.git" ] || repo=""
+    # `-e`, not `-d`: in a `git worktree` or a submodule `.git` is a FILE pointing at the
+    # real git directory, and `-d` declared such a checkout to have no history at all.
+    [ -e "$repo/.git" ] || repo=""
     rc_status=0
 
     # ── gate 2: the lint has actually been run on this vault, by running it ──
@@ -285,7 +289,11 @@ release_check() {
 
     # ── gate 3: a session other than the one that wrote the code has used it ──
     if [ -z "$repo" ]; then
-        echo "gate 3  MISSING   not inside the package repository — the commit under test is unknown"
+        # The usual cause is not a broken setup but the wrong copy: the installed one under
+        # ~/.claude/skills has no git history beside it, so it can never date the code it
+        # is. Found 2026-11-17 — gate 3 read as red from there and ok from a clone. Name
+        # the copy that ran and the copy that can answer, so the line is not read as a soak.
+        echo "gate 3  MISSING   this copy has no git history beside it ($(cd "$(dirname "$0")" 2>/dev/null && pwd)) — run it from a clone of the package: bash <clone>/lib/brain.sh release-check <vault>"
         rm -f "$rc_tmp"; return 2
     fi
     # The code under test is what gets INSTALLED, never HEAD. A commit touching only

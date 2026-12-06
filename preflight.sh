@@ -5216,6 +5216,37 @@ grep -qEe '^gate 3[[:space:]]+ANSWER' <<<"$rc_out" ||
 grep -qEe '^gate 3[[:space:]]+MISSING' <<<"$rc_out" &&
     missing+="  a stale install was reported as an unmet soak"$'\n'
 
+# (f) Run from a copy with no git history beside it — the installed one is exactly that —
+# gate 3 cannot date the code, and the line must say where to run it instead. Found
+# 2026-11-17: the refusal named no copy, so from ~/.claude it read as an unmet soak.
+mkdir -p "$rc_tmp/copy/lib" && cp "$LIBSH" "$rc_tmp/copy/lib/brain.sh"
+rc_out_copy=$(HOME="$rc_home" bash "$rc_tmp/copy/lib/brain.sh" release-check "$rc_tmp/foreign" 2>&1); rc_rc=$?
+rc_line=$(grep -Ee '^gate 3[[:space:]]+MISSING' <<<"$rc_out_copy")
+grep -qFe "$rc_tmp/copy/lib" <<<"$rc_line" ||
+    missing+="  run from a copy with no git history, gate 3 does not name the copy that ran: ${rc_line:-<no gate 3 line>}"$'\n'
+grep -qFe 'lib/brain.sh release-check' <<<"$rc_line" ||
+    missing+="  run from a copy with no git history, gate 3 does not say where to run it instead"$'\n'
+[ "$rc_rc" -eq 2 ] ||
+    missing+="  gate 3 from a copy with no git history returned $rc_rc, and the contract says 2"$'\n'
+
+# (g) …and the opposite: a checkout whose `.git` is a FILE — a `git worktree`, a submodule —
+# HAS its history. Testing `-d` called it a copy with none, so gate 3 was red from every
+# worktree; found 2026-12-07 when this very check was run from one. A clone whose git
+# directory is moved out and pointed at by a gitfile is that shape, without touching
+# this repository's own worktree list.
+if git clone -q "$SCRIPT_DIR" "$rc_tmp/gitfile" 2>/dev/null &&
+   cp "$LIBSH" "$rc_tmp/gitfile/lib/brain.sh" &&
+   mv "$rc_tmp/gitfile/.git" "$rc_tmp/gitfile.git" &&
+   printf 'gitdir: %s\n' "$rc_tmp/gitfile.git" > "$rc_tmp/gitfile/.git"; then
+    rc_out_gf=$(cd "$rc_tmp/gitfile" && HOME="$rc_home" bash lib/brain.sh release-check "$rc_tmp/foreign" 2>&1)
+    grep -qFe 'no git history beside it' <<<"$rc_out_gf" &&
+        missing+="  a checkout whose .git is a file (a worktree) was taken for a copy with no history"$'\n'
+    grep -qEe '^gate 3[[:space:]]' <<<"$rc_out_gf" ||
+        missing+="  from a gitfile checkout gate 3 printed no verdict: ${rc_out_gf:-<no output>}"$'\n'
+else
+    missing+="  could not build the gitfile fixture — empty input, not a pass"$'\n'
+fi
+
 # It must also refuse what it cannot read, rather than passing over it.
 bash "$LIBSH" release-check "$rc_tmp/does-not-exist" >/dev/null 2>&1
 [ $? -eq 1 ] || missing+="  release-check did not return 1 for a vault it cannot read"$'\n'
@@ -5231,7 +5262,7 @@ rm -rf "$rc_tmp"
 if [ -n "$missing" ]; then
     fail "release-check does not measure the two gates it claims to" "$missing"
 else
-    pass "release-check measures gates 2 and 3 on five fixtures, and an unmet gate 3 is exit 2"
+    pass "release-check measures gates 2 and 3 on seven fixtures, and an unmet gate 3 is exit 2"
 fi
 
 # ─── 63. A finding that kept its key and grew is reported, and the trait is declared ──
