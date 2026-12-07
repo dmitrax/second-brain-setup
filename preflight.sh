@@ -2083,9 +2083,10 @@ fi
 # "input is not in sorted order" warning goes to stderr, which nothing surfaces.
 # Found before a cross-machine verification run, where it would have poisoned every
 # comparison and been read as regressions.
-# The fix is per-command, never global: under LC_ALL=C the Cyrillic character classes that
-# match a Russian vault stop working, so exporting it for the whole script would trade one
-# silent blindness for another. This check enforces exactly that shape.
+# The fix is per-command, never global: under LC_ALL=C a Cyrillic character CLASS degrades
+# into a byte range matching any non-ASCII byte (literal Cyrillic patterns still match), so
+# exporting it for the whole script would trade one silent error for another. This check
+# enforces exactly that shape.
 missing=""
 LBK="$SCRIPT_DIR/lib/brain.sh"
 if [ ! -f "$LBK" ]; then
@@ -2097,17 +2098,17 @@ else
                grep -vE 'LC_ALL=C (sort|comm)' |
                grep -vE 'sort \| tail -1|sort$|\| sort -u \| tr')
     [ -n "$unpinned" ] &&
-        missing+="  sort/comm без LC_ALL=C (порядок разойдётся между машинами):"$'\n'"$(printf '%s\n' "$unpinned" | cut -c1-90 | sed 's/^/    /')"$'\n'
-    # And the reverse: it must NOT be global, or the Russian patterns go blind.
+        missing+="  sort/comm without LC_ALL=C (the order will differ between machines):"$'\n'"$(printf '%s\n' "$unpinned" | cut -c1-90 | sed 's/^/    /')"$'\n'
+    # And the reverse: it must NOT be global, or every Cyrillic class reads `café` as Russian.
     grep -qE '^[[:space:]]*export LC_ALL' "$LBK" &&
-        missing+="  LC_ALL экспортирован глобально — кириллические классы перестанут матчиться"$'\n'
+        missing+="  LC_ALL is exported globally — under C a Cyrillic class matches any non-ASCII byte"$'\n'
     # Behavioural half: the same key set must diff clean against itself under either locale.
     kf=$(mktemp -d)
     printf 'ambiguous-link:other/Note-Alone.md\tx\nambiguous-link:other/note-alone.md\ty\nstale-project:_arch/dimarch\tz\n' > "$kf/f.txt"
     LC_ALL=C       bash "$LBK" lint-diff "$kf/base.txt" --seal < "$kf/f.txt" >/dev/null 2>&1
     out=$(LC_ALL=en_US.UTF-8 bash "$LBK" lint-diff "$kf/base.txt" < "$kf/f.txt" 2>&1)
     case "$out" in
-        *NEW*|*GONE*) missing+="  тот же набор ключей дал дельту при смене локали: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-90)"$'\n' ;;
+        *NEW*|*GONE*) missing+="  the same key set produced a delta when the locale changed: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-90)"$'\n' ;;
     esac
     rm -rf "$kf"
     if [ -n "$missing" ]; then
@@ -2148,7 +2149,10 @@ for f in "$SCRIPT_DIR"/lib/*.sh; do
             if (t ~ /[\320\321]/) print FILENAME ":" FNR ": " $0
         }
     ' "$f")
-    [ -n "$h" ] && missing+="$(printf '%s\n' "$h" | sed 's|.*/||; s/^/    /')"$'\n'
+    # The directory is stripped from the leading FILENAME only (up to the first colon):
+    # a greedy `.*/` also ate the offending line itself up to its last slash, so a red
+    # here named a line the reader could not find. Same form in checks 32 and 37.
+    [ -n "$h" ] && missing+="$(printf '%s\n' "$h" | sed 's|^[^:]*/||; s/^/    /')"$'\n'
 done
 # And the rule must be stated where a session will read it before writing a report.
 grep -q 'is not a speaker' "$SCRIPT_DIR/SKILL.md" ||
@@ -2183,7 +2187,7 @@ for f in "$SCRIPT_DIR"/commands/*.md; do
         inb && /^#{2,3} +(Статус|Последняя сессия|В работе|Завершено|Бэклог)/ {
             print FILENAME ":" FNR ": " $0 }
     ' "$f")
-    [ -n "$h" ] && missing+="$(printf '%s\n' "$h" | sed 's|.*/||; s/^/    /')"$'\n'
+    [ -n "$h" ] && missing+="$(printf '%s\n' "$h" | sed 's|^[^:]*/||; s/^/    /')"$'\n'
 done
 # The taskboard template is where the gap was: Step 3 carried a whole subsection on
 # heading language and Step 3b none, while the taskboard is made of matched sections.
@@ -2247,17 +2251,17 @@ bash "$LIBSH" vault-language "$vl/none" >/dev/null 2>&1
 [ $? -eq 1 ] || missing+="  vault-language did not report a missing profile as exit 1"$'\n'
 rm -rf "$vl"
 grep -qF 'Language of everything you say to the user' "$SCRIPT_DIR/SKILL.md" ||
-    missing+="  SKILL.md: нет общего правила о языке обращения"$'\n'
+    missing+="  SKILL.md: no general rule about the language a command addresses the user in"$'\n'
 grep -qF 'Identifiers are never translated' "$SCRIPT_DIR/SKILL.md" ||
-    missing+="  SKILL.md: не сказано, что идентификаторы не переводятся"$'\n'
+    missing+="  SKILL.md: does not say that identifiers are never translated"$'\n'
 for f in "$SCRIPT_DIR"/commands/*.md; do
     [ -f "$f" ] || continue
-    grep -qE '^## Result' "$f" || continue      # у команды нет итогового блока — нечего проверять
+    grep -qE '^## Result' "$f" || continue      # the command has no Result block — nothing to check
     scanned=$((scanned + 1))
     grep -qF 'vault-language' "$f" ||
-        missing+="  $(basename "$f"): Result-блок есть, а язык вывода не определён"$'\n'
+        missing+="  $(basename "$f"): has a Result block, but the language of its output is not defined"$'\n'
     grep -qiE 'leave every identifier|identifiers?[^.]*exactly as' "$f" ||
-        missing+="  $(basename "$f"): не сказано, что идентификаторы остаются как есть"$'\n'
+        missing+="  $(basename "$f"): does not say that identifiers stay exactly as they are"$'\n'
 done
 if [ "$scanned" -eq 0 ]; then
     fail "this check found no Result block at all — the input is empty, not clean"
@@ -2352,7 +2356,7 @@ for f in "$SCRIPT_DIR/install.sh" "$SCRIPT_DIR/update.sh" "$SCRIPT_DIR"/lib/*.sh
             if (t ~ /[\320\321]/) print FILENAME ":" FNR ": " $0
         }
     ' "$f")
-    [ -n "$h" ] && missing+="$(printf '%s\n' "$h" | sed 's|.*/||; s/^/    /')"$'\n'
+    [ -n "$h" ] && missing+="$(printf '%s\n' "$h" | sed 's|^[^:]*/||; s/^/    /')"$'\n'
 done
 for f in "$SCRIPT_DIR/SKILL.md" "$SCRIPT_DIR"/commands/*.md; do
     [ -f "$f" ] || continue
@@ -2362,7 +2366,7 @@ for f in "$SCRIPT_DIR/SKILL.md" "$SCRIPT_DIR"/commands/*.md; do
         inb && lang ~ /^(bash|sh)/ && /^[[:space:]]*#/ && /[\320\321]/ {
             print FILENAME ":" FNR ": " $0 }
     ' "$f")
-    [ -n "$h" ] && missing+="$(printf '%s\n' "$h" | sed 's|.*/||; s/^/    /')"$'\n'
+    [ -n "$h" ] && missing+="$(printf '%s\n' "$h" | sed 's|^[^:]*/||; s/^/    /')"$'\n'
 done
 # Commit messages, from the date the rule was adopted. History before it is not rewritten,
 # the same boundary as check 9.
@@ -2405,16 +2409,29 @@ done
 # word "comments" in the exclusion was read as "everything in preflight.sh".
 # Backtick spans are stripped for the same reason as in comments: a label may have to
 # quote the Russian section name its check is about.
+# The same gap one level down, found 2026-12-06: the DETAIL lines under a failing label
+# are printed by the same `fail`, and seven of them were Russian (checks 34 and 35) while
+# this check read labels only. So the accumulators are in scope too, and they are matched
+# by SHAPE (`name+="`) rather than listed by name, so a new one needs nothing extended
+# here. `gap` joins `pass` and `fail` for the same reason.
+# Still out of scope, and said so: a bare `echo`/`printf`, because most of them write
+# fixtures, where Russian is the test's input and not the gate's voice.
 scanned=$((scanned + 1))
 h=$(LC_ALL=C awk '
-    match($0, /^[[:space:]]*(pass|fail) "/) {
-        t = substr($0, RSTART + RLENGTH)
-        sub(/".*/, "", t)
+    /^[[:space:]]*#/ { next }           # comments are out of scope, see above
+    {
+        if (match($0, /^[[:space:]]*(pass|fail|gap) "/))  t = substr($0, RSTART + RLENGTH)
+        else if (match($0, /[A-Za-z_]+[+]="/))            t = substr($0, RSTART + RLENGTH)
+        else next
+        # The REST of the line, never "up to the closing quote": a message opening with
+        # `$(basename "$f")` closes at that inner quote, and the first draft of this
+        # widening read two of the seven lines as empty. Reading too much can only cost a
+        # false red, which is loud; reading too little is a line nobody checked.
         gsub(/`[^`]*`/, "", t)
         if (t ~ /[\320\321]/) print FILENAME ":" FNR ": " $0
     }
 ' "$SCRIPT_DIR/preflight.sh")
-[ -n "$h" ] && missing+="$(printf '%s\n' "$h" | sed 's|.*/||; s/^/    /')"$'\n'
+[ -n "$h" ] && missing+="$(printf '%s\n' "$h" | sed 's|^[^:]*/||; s/^/    /')"$'\n'
 # The rule exists in three places and must name both things in all three.
 for f in "$SCRIPT_DIR/CLAUDE.md" "$SCRIPT_DIR/chat-skills/brain-onboarding/SKILL.md"; do
     [ -f "$f" ] || continue
@@ -2437,10 +2454,10 @@ if [ "$scanned" -eq 0 ]; then
 elif [ -n "$missing" ]; then
     fail "Russian where the repo speaks to strangers" "$missing"
 else
-    pass "commits, comments and check labels are English ($scanned files)"
+    pass "commits, comments, check labels and failure details are English ($scanned files)"
     # The scope is stated out loud, and now names what is IN it as well as what is out —
     # the previous wording named only the exclusion, and the labels fell through the gap.
-    echo "      (preflight.sh: its check labels are in scope, its comments are not — dev-only)"
+    echo "      (preflight.sh: its labels and failure details are in scope, its comments are not — dev-only)"
 fi
 
 # ─── 31. `grep -q` never ends a pipeline under pipefail ──────────────────────
