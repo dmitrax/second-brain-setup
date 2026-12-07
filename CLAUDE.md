@@ -116,6 +116,15 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
   where one is expressible. A rule that lives only as prose is a rule that survives
   exactly as long as the next session's attention — that is how the same
   "name instead of path" class of bug shipped three separate times
+  **Narrowed 2026-12-07: a NEW check is admitted only for a defect that live use found.**
+  Measured that day, the gate had outgrown what it guards (`preflight.sh` 394 KB against
+  383 KB shipped, 104 commits of 165 since June), while every defect that mattered to a
+  user in the same months was found by live use under a green gate. Two things this does
+  not forbid, written down so they are not read as violations: redirecting an existing
+  check at code that moved keeps a property and adds none, and newly shipped code is still
+  run against a fixture, which check 51 owes by construction. What it does forbid is a
+  check written because a rule was thought of.
+  [[decision-a-new-gate-check-needs-a-defect-live-use-found-because-the-gate-outgrew-what-it-guards]]
 - A project `CLAUDE.md` holds only facts that cannot expire; anything that changes lives
   in the vault. The test is expiry, not importance — "the active phase is X" is important
   and stale within a week, a GTK CSS gotcha is minor and true forever. This extends to
@@ -1180,8 +1189,8 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
   taken by a neighbour's save. `commit-scope` therefore lists every commit ahead of the
   upstream that belongs to another project (touching some project and not this one; a
   registry-only commit is nobody's, a mixed one is ours), and a session asking to push names
-  them. It pushes nothing and holds nothing: whether a shared push is a defect or a property
-  of one vault is still open, and a disclosure is useful under either answer. Checked by
+  them. It pushes nothing and holds nothing: a shared push is a property of one vault, not
+  a defect (the owner settled it 2026-12-07), so naming what it carries is the whole remedy. Checked by
   the commit-scope block of preflight, on a bare remote with three commits ahead.
 - **A claim about coverage is a claim, and it is verified where it is made.** The gate's
   own `gap()` — one day old — confessed "no BSD `date` on this machine" unconditionally,
