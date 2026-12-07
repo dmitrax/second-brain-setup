@@ -75,7 +75,7 @@ if [ -f "$SCRIPT_DIR/lib/brain.sh" ]; then
     # against the actual -12-g9a657fe. The -dirty suffix makes the lag visible in the
     # stamp itself.
     # No git (a package downloaded as an archive): say `unknown`, never invent a release.
-    # The literal `v1.0-dev` stood here until v1.9.1 and read as a real version downstream.
+    # The literal `v1.0-dev` stood here until v1.10.0 and read as a real version downstream.
     INSTALLED_VERSION=$(git -C "$SCRIPT_DIR" describe --tags --always --dirty 2>/dev/null || echo "unknown")
     printf '%s\n' "$INSTALLED_VERSION" > "$SKILL_DIR/lib/VERSION"
     echo -e "  ${GREEN}✓${NC} lib/brain.sh + VERSION ($INSTALLED_VERSION) → $SKILL_DIR/lib/"

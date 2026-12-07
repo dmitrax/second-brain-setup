@@ -556,7 +556,7 @@ if [ -f "$LIBSH" ]; then
     grep -q '^count: 007$' "$TMPLIB/a.md" || problems+="stamp-field damaged a neighbouring key while adding"$'\n'
     # A version its source could not determine is refused, and the last real stamp stays:
     # stamping it would overwrite a fact with a non-answer, silently. Quoted and bare,
-    # plus the literal the installers wrote before v1.9.1.
+    # plus the literal the installers wrote before v1.10.0.
     for nv in '"unknown"' 'unknown' '"v1.0-dev"'; do
         bash "$LIBSH" stamp-field "$TMPLIB/a.md" brain-version "$nv" >/dev/null 2>&1 &&
             problems+="stamp-field wrote brain-version $nv over a real stamp"$'\n'

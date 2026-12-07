@@ -322,7 +322,7 @@ release_check() {
     inst_dir="$HOME/.claude/skills/second-brain"
     ver=""
     [ -r "$inst_dir/lib/VERSION" ] && ver=$(head -1 "$inst_dir/lib/VERSION")
-    # `v1.0-dev` counts as unknown too: installers before v1.9.1 wrote it when there was no
+    # `v1.0-dev` counts as unknown too: installers before v1.10.0 wrote it when there was no
     # git to ask, and matching stamps against it would confirm a soak on code nobody can name.
     if ! _version_known "$ver"; then
         echo "gate 3  ANSWER    the installed copy does not know its version ('${ver:-no VERSION file}'), so no stamp can be matched to this code"
@@ -1136,7 +1136,7 @@ backfill_dates() {
 # update.sh", and the drift stayed invisible until something behaved oddly.
 # Every value that means "the installed copy does not know its version", in ONE place.
 # `brain_version` prints `unknown` when no VERSION file sits next to the script, and the
-# installers before v1.9.1 wrote the literal `v1.0-dev` whenever `git describe` failed —
+# installers before v1.10.0 wrote the literal `v1.0-dev` whenever `git describe` failed —
 # a package downloaded as an archive rather than cloned. That literal is shaped like a
 # release and names none, so it read as a real version everywhere a consumer checked for
 # `unknown` alone. The installers now write `unknown`; `v1.0-dev` stays here because
@@ -3828,8 +3828,9 @@ commit_scope() {
     # session that had been told not to push found its commits on the remote, taken there by
     # a neighbour's save. On 2026-09-24 the count was made by hand before a push — five
     # goprofi commits among six — and the owner decided knowing it. That count is this half.
-    # It names and decides nothing: whether to hold a push is the owner's call, and whether
-    # a shared push is a defect or a property of one vault is still open on the board.
+    # It names and decides nothing: whether to hold a push is the owner's call. A shared
+    # push is a property of one vault, not a defect — decided 2026-12-07 — so naming what
+    # it carries is the whole remedy, and nothing here holds a commit back.
     # Compared against the tracking ref as of the last sync, never fetched here: Step 0 of
     # the save synced, and a fetch from inside a report is a write nobody asked for.
     cs_up=$(git -C "$vault" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null) || cs_up=""
