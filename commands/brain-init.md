@@ -26,7 +26,7 @@ conflicts at push by construction. And asking the user seven questions only to f
 the first write afterwards is the worse order: find out the vault is unusable while it
 still costs nothing.
 
-## Step 1: Ask 6 questions one by one
+## Step 1: Ask 7 questions one by one
 
 Ask questions sequentially, wait for each answer before proceeding:
 

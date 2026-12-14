@@ -97,7 +97,9 @@ usage: brain.sh <command> [args]
   prose-budget <project dir | _PROJECT.md> [taskboard.md]
                                measure what /brain-lint measures, at the moment of
                                writing instead of a day later: the three prose sections
-                               of _PROJECT.md and the two taskboard metrics. Given the
+                               and the whole-file weight of _PROJECT.md, and the three
+                               taskboard metrics (Done, the largest In progress block,
+                               and the weight read above Backlog). Given the
                                project directory it finds both files itself; given one
                                file it names the taskboard it did NOT measure. A section
                                the file lacks is refused, never counted as a zero — zero
