@@ -128,6 +128,23 @@ Two lines it draws, both of which you must not "improve" by hand:
 - **The last path component must match in full.** A substring replace renames `note`
   inside `note-two`; this compares components.
 
+**Rename a whole project — `brain.sh rename-project`, only when the owner asks for it.**
+
+```bash
+bash "$HOME/.claude/skills/second-brain/lib/brain.sh" rename-project "$VAULT" \
+     <old-project> <new-project>                    # dry run; add --apply to write
+```
+
+The same program as `rename`, matching the FIRST path component instead of the last: every
+link into the folder moves, `[[old-notes]]` and `[[other/old/x]]` do not. It also rewrites
+an alias equal to the old name, `project:` in each note's first frontmatter block, and the
+lint baseline's keys, and leaves `raw/` unopened. `--apply` refuses a dirty vault, so the
+rename is one commit you review; it never commits, and after the write it sweeps again and
+exits 3 if anything still points at the old name. Headings that name the project are
+listed, not rewritten — decide each by hand, since a product's old name in its history is
+not an identifier. Outside the vault it touches nothing: the project's `CLAUDE.md` on every
+machine (`Project:` and its vault paths) is edited by hand, before the next session there.
+
 **Never use `obsidian move` — the CLI does not write to this vault at all.** Measured
 2026-08-04: it set `"alwaysUpdateLinks": true` in the vault's own `.obsidian/app.json`,
 repointed no link at the time of the call, and minutes later — while the session was

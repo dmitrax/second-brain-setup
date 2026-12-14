@@ -2882,7 +2882,9 @@ h=$(grep -nE '(^|[^-_/[:alnum:]])obsidian[[:space:]]+[a-z]' "$SCRIPT_DIR/lib/bra
 [ -n "$h" ] && missing+="lib/brain.sh — a CLI call that is not the read-only guard:"$'\n'"$(printf '%s\n' "$h" | sed 's/^/  /')"$'\n'
 # Both code-vs-prose state machines carry the same three rules; if one loses a rule the
 # two disagree about what a quotation is, and only one of them is covered by a fixture.
-for fn in '_lc_strip' 'rename_note'; do
+# The program moved from rename_note into _rn_awk on 2026-12-14, when rename-project began
+# sharing it; the check follows the code to its new address and asserts the same three rules.
+for fn in '_lc_strip' '_rn_awk'; do
     # Stop at the closing brace AT THE DEFINITION'S OWN INDENT. Stopping at the first
     # `}` on a line of its own ends the capture inside the embedded awk program, which
     # is where the three rules live — the first draft did exactly that and reported all
@@ -2894,7 +2896,10 @@ for fn in '_lc_strip' 'rename_note'; do
     [ -n "$body" ] || { missing+="$fn not found — the state-machine comparison had nothing to read"$'\n'; continue; }
     grep -q 'fence = !fence' <<<"$body"   || missing+="$fn lost the fenced-block rule"$'\n'
     grep -q 'incode = 0' <<<"$body"       || missing+="$fn lost the blank-line reset"$'\n'
-    grep -q 'split($0, part' <<<"$body"   || missing+="$fn lost the inline-code split"$'\n'
+    # The toggle, not its spelling: _rn_awk stopped splitting the line on backticks on
+    # 2026-12-14 (a split cut links whose alias carries inline code), and both machines
+    # still flip the same flag on every backtick outside a link.
+    grep -q 'incode = !incode' <<<"$body" || missing+="$fn lost the inline-code toggle"$'\n'
 done
 # Behavioural: one fixture, every form, run for real.
 rf=$(mktemp -d); mkdir -p "$rf/proj/wiki" "$rf/proj/sessions"
@@ -2902,7 +2907,8 @@ printf '# note\n' > "$rf/proj/wiki/note.md"
 printf '# note-two\n' > "$rf/proj/wiki/note-two.md"
 { printf -- '[[note]] [[proj/wiki/note]] [[note|alias]] [[note#head]] [[note^blk]] ![[note]] [[proj/wiki/note.md]]\n'
   printf -- '[[note-two]] [[proj/wiki/note-two|two]]\n'
-  printf -- 'inline `[[note]]` and `wiki/note.md`\n'; } > "$rf/proj/_PROJECT.md"
+  printf -- 'inline `[[note]]` and `wiki/note.md`\n'
+  printf -- 'coded [[note|alias with `code` inside]] tail\n'; } > "$rf/proj/_PROJECT.md"
 { printf -- 'pointer [[../wiki/note]]\n\n'; printf -- '```\nquoted [[note]]\n```\n'; } > "$rf/proj/sessions/s.md"
 # A name with a space, and one with shell metacharacters. Vault filenames are input:
 # `for f in $(find …)` splits on the space and drops the file entirely, while the run
@@ -2931,6 +2937,8 @@ for form in '[[renamed]]' '[[proj/wiki/renamed]]' '[[renamed|alias]]' '[[renamed
 done
 grep -qF '[[note-two]]' <<<"$pm"  || missing+="rename damaged the longer name note-two"$'\n'
 grep -qF '`[[note]]`' <<<"$pm"    || missing+="rename rewrote a quotation in inline code"$'\n'
+grep -qF 'coded [[renamed|alias with `code` inside]] tail' <<<"$pm" ||
+    missing+="rename skipped a link whose alias carries inline code (the line was split on backticks first)"$'\n'
 grep -qF 'pointer [[../wiki/renamed]]' "$rf/proj/sessions/s.md" || missing+="rename skipped a pointer in sessions/"$'\n'
 grep -qF 'quoted [[note]]' "$rf/proj/sessions/s.md" || missing+="rename rewrote a quotation inside a fenced block"$'\n'
 grep -qF 'spaced [[renamed]]' "$rf/proj/wiki/a name with spaces.md" ||
@@ -2995,6 +3003,9 @@ rm -rf "$rb"
 # so "a file was rewritten anyway" held on the old code too — its second draft. Both
 # linking files carry the link and the note does not carry its own name, so whichever
 # file `find` returns first, the old code has written it before the failure.
+# Since 2026-12-14 the sweep re-runs the program over each staged rewrite, so the second
+# call is that check on the first file: the refusal now comes one call earlier, and what is
+# asserted — nothing written, the note unmoved — is unchanged.
 rs=$(mktemp -d); mkdir -p "$rs/proj/wiki" "$rs/shim"
 printf '# title\n' > "$rs/proj/wiki/note.md"
 printf 'one [[note]]\n' > "$rs/proj/wiki/one.md"
@@ -3011,12 +3022,95 @@ grep -qF 'one [[note]]' "$rs/proj/wiki/one.md" && grep -qF 'two [[note]]' "$rs/p
     missing+="a refused rename rewrote a file anyway"$'\n'
 [ -f "$rs/proj/wiki/note.md" ] || missing+="a refused rename moved the note anyway"$'\n'
 rm -rf "$rs"
+# `rename-project` — the project folder, not one note. Found 2026-12-14 from live use: a
+# vault project kept the product's old name with ~2 000 links to it from 327 files outside
+# its folder, and the only tool moved one note. Run for real over a git vault carrying
+# every form that must move and every near-miss that must not: a note NAMED after the
+# project, a name containing it, another project's folder of the same name, quotations,
+# `project:` outside the frontmatter, raw/, and the lint baseline.
+rp=$(mktemp -d)
+rp_tree() { (cd "$rp" && find . -path ./.git -prune -o -type f -exec cksum {} + | LC_ALL=C sort) 2>/dev/null; }
+mkdir -p "$rp/proj/wiki" "$rp/proj/raw" "$rp/other" "$rp/00-system" "$rp/_arch/proj"
+printf -- '---\nproject: proj\n---\n# p\nproject: proj\n' > "$rp/proj/_PROJECT.md"
+printf -- '---\nproject: "proj"\n---\nbody\n' > "$rp/proj/wiki/decision-proj-wins.md"
+printf -- '# Taskboard — proj\n' > "$rp/proj/taskboard.md"
+printf -- '[[proj/wiki/a]]\n' > "$rp/proj/raw/src.md"
+printf -- '# x\n' > "$rp/_arch/proj/_PROJECT.md"
+{ printf -- '[[proj/wiki/a]] [[proj/_PROJECT|proj]] [[proj/wiki/a#h|al]] [[proj/wiki/a^b]] ![[proj/img.png]] [[proj/out/r.html|r]] [[../proj/wiki/a]]\n'
+  printf -- 'near [[proj-notes]] [[_arch/proj/x]] [[decision-proj-wins]]\n'
+  printf -- 'coded [[proj/wiki/a|see `x` here]] tail\n'
+  printf -- 'inline `[[proj/wiki/a]]`\n\n'
+  printf -- '```\nfenced [[proj/wiki/a]]\n```\n'; } > "$rp/other/note.md"
+printf -- 'spaced [[proj/wiki/a]]\n' > "$rp/other/a name with spaces.md"
+printf -- 'wiki-no-sibling:proj\t2 notes\nwiki-no-sibling:other\t1 notes\nscope-note:lifecycle-docs\tx proj/wiki/b.md=open _arch/proj/q.md=open\nmap-stale:other\tx\n' |
+    LC_ALL=C sort > "$rp/00-system/lint-baseline.txt"
+(cd "$rp" && git init -q && git -c user.email=t@t -c user.name=t add -A &&
+    git -c user.email=t@t -c user.name=t commit -qm init) || missing+="rename-project fixture: git init failed"$'\n'
+rp_before=$(rp_tree)
+bash "$LIBSH" rename-project "$rp" proj newp >/dev/null 2>&1 ||
+    missing+="rename-project dry run failed on a valid fixture"$'\n'
+[ "$(rp_tree)" = "$rp_before" ] || missing+="rename-project wrote during a dry run"$'\n'
+printf 'x\n' > "$rp/other/stray.md"
+bash "$LIBSH" rename-project "$rp" proj newp --apply >/dev/null 2>&1 &&
+    missing+="rename-project applied over a dirty tree"$'\n'
+[ -d "$rp/proj" ] || missing+="a rename-project refused for a dirty tree moved the folder anyway"$'\n'
+rm -f "$rp/other/stray.md"
+bash "$LIBSH" rename-project "$rp" proj other --apply >/dev/null 2>&1 &&
+    missing+="rename-project accepted a target that exists"$'\n'
+bash "$LIBSH" rename-project "$rp" other x --apply >/dev/null 2>&1 &&
+    missing+="rename-project accepted a source without _PROJECT.md"$'\n'
+bash "$LIBSH" rename-project "$rp" proj ../out --apply >/dev/null 2>&1 &&
+    missing+="rename-project accepted a path escaping the vault"$'\n'
+rp_out=$(bash "$LIBSH" rename-project "$rp" proj newp --apply 2>&1); rp_rc=$?
+[ "$rp_rc" -eq 0 ] || missing+="rename-project failed on a valid fixture (exit $rp_rc): $(printf '%s' "$rp_out" | tail -1)"$'\n'
+[ -f "$rp/newp/_PROJECT.md" ] && [ ! -e "$rp/proj" ] || missing+="rename-project did not move the folder"$'\n'
+rp_n=$(cat "$rp/other/note.md" 2>/dev/null)
+for form in '[[newp/wiki/a]]' '[[newp/_PROJECT|newp]]' '[[newp/wiki/a#h|al]]' '[[newp/wiki/a^b]]' \
+            '![[newp/img.png]]' '[[newp/out/r.html|r]]' '[[../newp/wiki/a]]'; do
+    grep -qF -e "$form" <<<"$rp_n" || missing+="rename-project did not produce $form"$'\n'
+done
+grep -qF 'near [[proj-notes]] [[_arch/proj/x]] [[decision-proj-wins]]' <<<"$rp_n" ||
+    missing+="rename-project rewrote a name that only contains the project, or another project's folder"$'\n'
+grep -qF 'inline `[[proj/wiki/a]]`' <<<"$rp_n" || missing+="rename-project rewrote a quotation in inline code"$'\n'
+grep -qF 'coded [[newp/wiki/a|see `x` here]] tail' <<<"$rp_n" ||
+    missing+="rename-project skipped a link whose alias carries inline code"$'\n'
+grep -qF 'fenced [[proj/wiki/a]]' <<<"$rp_n"   || missing+="rename-project rewrote a quotation inside a fence"$'\n'
+grep -qF 'spaced [[newp/wiki/a]]' "$rp/other/a name with spaces.md" 2>/dev/null ||
+    missing+="rename-project skipped a file whose name carries a space"$'\n'
+[ "$(sed -n 2p "$rp/newp/_PROJECT.md")" = 'project: newp' ] || missing+="rename-project left project: in the frontmatter"$'\n'
+[ "$(sed -n 5p "$rp/newp/_PROJECT.md")" = 'project: proj' ] ||
+    missing+="rename-project rewrote a project: line outside the frontmatter"$'\n'
+[ "$(sed -n 2p "$rp/newp/wiki/decision-proj-wins.md")" = 'project: "newp"' ] ||
+    missing+="rename-project lost the quoting of a project: value, or skipped it"$'\n'
+grep -qF '[[proj/wiki/a]]' "$rp/newp/raw/src.md" || missing+="rename-project opened a file in raw/"$'\n'
+rp_b=$(cat "$rp/00-system/lint-baseline.txt" 2>/dev/null)
+grep -qF "$(printf 'wiki-no-sibling:newp\t2 notes')" <<<"$rp_b" || missing+="rename-project left a baseline key on the old name"$'\n'
+grep -qF 'x newp/wiki/b.md=open _arch/proj/q.md=open' <<<"$rp_b" ||
+    missing+="rename-project mishandled a baseline detail path (renamed another folder of the same name, or missed its own)"$'\n'
+[ "$rp_b" = "$(LC_ALL=C sort <<<"$rp_b")" ] || missing+="rename-project left the baseline out of the order --seal writes"$'\n'
+grep -qF '2 quoted mention(s) left as written' <<<"$rp_out" ||
+    missing+="rename-project miscounted the quotations it left (want 2: one inline, one fenced)"$'\n'
+grep -qF 'after: links to proj/ 0 · project: proj 0 · baseline 0 · old folder 0' <<<"$rp_out" ||
+    missing+="rename-project did not verify and print what is left after the write"$'\n'
+# The after-write sweep must be able to say NO, or its zero is decoration: a file that can
+# be read but not written keeps its link, and the run has to end in exit 3.
+(cd "$rp" && git -c user.email=t@t -c user.name=t add -A && git -c user.email=t@t -c user.name=t commit -qm moved)
+printf -- '[[newp/wiki/a]]\n' > "$rp/other/locked.md"
+(cd "$rp" && git -c user.email=t@t -c user.name=t add -A && git -c user.email=t@t -c user.name=t commit -qm locked)
+chmod 444 "$rp/other/locked.md"
+if [ -w "$rp/other/locked.md" ]; then
+    gap "the after-write half of rename-project — this user can write a read-only file (root?)"
+else
+    bash "$LIBSH" rename-project "$rp" newp third --apply >/dev/null 2>&1; rp_rc=$?
+    [ "$rp_rc" -eq 3 ] || missing+="rename-project reported exit $rp_rc with a link it could not rewrite left behind (want 3)"$'\n'
+fi
+chmod -R u+w "$rp" 2>/dev/null; rm -rf "$rp"
 if [ "$scanned" -eq 0 ]; then
     fail "check 39 opened no files — empty input, not a clean repo"
 elif [ -n "$missing" ]; then
-    fail "the CLI writes to the vault, or rename mishandles a link form" "$missing"
+    fail "the CLI writes to the vault, or rename / rename-project mishandles a link form" "$missing"
 else
-    pass "the Obsidian CLI is read-only and rename repoints links without touching quotations ($scanned files)"
+    pass "the Obsidian CLI is read-only; rename and rename-project repoint links without touching quotations ($scanned files)"
 fi
 
 # ─── 38. A date fallback names the time of day, or it borrows the clock ──────

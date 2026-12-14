@@ -193,6 +193,19 @@ usage: brain.sh <command> [args]
                                Run it from a CLONE of the package repository: the installed
                                copy has no git history and answers gate 3 with MISSING.
                                exit 0 both gates answered · 2 one is not met · 1 cannot read
+  rename-project <vault> <old-project> <new-project> [--apply]
+                               move a whole project folder and repoint everything that
+                               names it: every link whose FIRST path component is the
+                               project (bare, aliased, #heading, ^block, ![[embed]], any
+                               extension), an alias equal to the old name, `project:` in
+                               the first frontmatter block, and the lint baseline's keys
+                               and detail paths. Quotations in inline code and fences are
+                               counted, never changed; raw/ is moved, never opened; a
+                               heading that names the project is listed for the session.
+                               Dry run without --apply. Refuses a dirty tree on --apply,
+                               an existing target, and a source without _PROJECT.md.
+                               Never commits. exit 0 done · 1 refused · 3 something still
+                               points at the old name after the write.
   rename <vault> <old-rel-path> <new-rel-path> [--apply]
                                rename a wiki note and repoint every link form to it —
                                bare, path-qualified, aliased, #heading, ^block, ![[embed]].
@@ -1225,110 +1238,8 @@ rename_note() {
         return 1; }
 
     rn_tmp=$(mktemp -d) || return 1
-    touched=0; links=0; quoted=0
-    # Read the list through a redirect, never `for f in $(find …)`: word splitting drops
-    # every name containing a space, and the run still reports success for the files it
-    # did reach. Measured 2026-08-04 on the first fixture that had such a name — the file
-    # kept a link to the old name and the summary said 2 files, exit 0. Process
-    # substitution rather than a pipe, because the counters below must survive the loop.
-    while IFS= read -r f; do
-        src="$vault/$f"
-        # C, because the stock macOS grep under a UTF-8 locale skips every LINE carrying
-        # invalid UTF-8 — the rest of the file matches, so no exit code betrays it. Found
-        # 2026-09-24 by running the gate under PATH=/usr/bin:/bin: a note whose only link sat
-        # on such a line was never repointed, and the run reported success. The same class
-        # as gnu-grep-returns-zero-matches-on-invalid-utf8, from the BSD side; every grep in
-        # this file that searches vault TEXT carries the pin.
-        LC_ALL=C grep -qF -e "$old_base" "$src" 2>/dev/null || continue
-        # The count travels on its OWN channel and never on stderr, which is where awk
-        # writes its own diagnostics. Measured 2026-09-15: gawk's "Invalid multibyte data"
-        # warning on a note with invalid UTF-8 landed in `$(( quoted + q ))`, the sweep died
-        # with exit 1 half way, and the files swept before it pointed at a name that was
-        # never moved. LC_ALL=C removes that warning's cause — the program compares bytes
-        # and carries no character class a C locale would blur — and the channel removes
-        # every other stderr line's route into the arithmetic.
-        rm -f "$rn_tmp/n"
-        LC_ALL=C awk -v OLD="$old_base" -v NEW="$new_base" -v CNT="$rn_tmp/n" '
-            function firstsep(s,   a, b, c, m) {
-                a = index(s, "|"); b = index(s, "#"); c = index(s, "^"); m = 0
-                if (a > 0) m = a
-                if (b > 0 && (m == 0 || b < m)) m = b
-                if (c > 0 && (m == 0 || c < m)) m = c
-                return m
-            }
-            # Compare the last path component in full, never a substring: [[note]] and
-            # [[note-two]] differ, and so do [[a/note]] and [[b/note]] only in prefix.
-            function retarget(inner,   m, tgt, rest, pre, base, i, p, ext) {
-                m = firstsep(inner)
-                if (m > 0) { tgt = substr(inner, 1, m - 1); rest = substr(inner, m) }
-                else       { tgt = inner; rest = "" }
-                pre = ""; base = tgt; i = 0
-                while ((p = index(substr(tgt, i + 1), "/")) > 0) i = i + p
-                if (i > 0) { pre = substr(tgt, 1, i); base = substr(tgt, i + 1) }
-                ext = ""
-                if (length(base) > 3 && substr(base, length(base) - 2) == ".md") {
-                    ext = ".md"; base = substr(base, 1, length(base) - 3)
-                }
-                if (base != OLD) return inner
-                hits++
-                return pre NEW ext rest
-            }
-            function rewriteseg(s,   out, i, j, inner) {
-                out = ""
-                while (1) {
-                    i = index(s, "[[")
-                    if (i == 0) break
-                    out = out substr(s, 1, i + 1)
-                    s = substr(s, i + 2)
-                    j = index(s, "]]")
-                    if (j == 0) break          # unterminated: leave the rest untouched
-                    inner = substr(s, 1, j - 1)
-                    out = out retarget(inner) "]]"
-                    s = substr(s, j + 2)
-                }
-                return out s
-            }
-            # A quotation is counted, not changed — so a run never claims to have
-            # repointed something it deliberately left alone.
-            function countquoted(s) { if (index(s, OLD) > 0) quoted++ }
-            /^[[:space:]]*```/ { fence = !fence; countquoted($0); print; next }
-            fence              { countquoted($0); print; next }
-            !NF                { incode = 0; print; next }
-            {
-                n = split($0, part, "`"); out = ""
-                for (i = 1; i <= n; i++) {
-                    if (incode) { countquoted(part[i]); out = out part[i] }
-                    else        { out = out rewriteseg(part[i]) }
-                    if (i < n) { out = out "`"; incode = !incode }
-                }
-                print out
-            }
-            END { print hits + 0 " " quoted + 0 > CNT }
-        ' "$src" > "$rn_tmp/out" 2>"$rn_tmp/err" || {
-            echo "rename: awk failed on $f — nothing was changed:" >&2
-            sed 's/^/  /' "$rn_tmp/err" >&2; rm -rf "$rn_tmp"; return 1; }
-        h=""; q=""
-        { read -r h q < "$rn_tmp/n"; } 2>/dev/null
-        # Two non-negative integers or a refusal. Coercing a bad value to 0 would skip
-        # the file's links and still report success — the failure this guard replaces.
-        case "$h:$q" in
-            *[!0-9:]*|:*|*:)
-                echo "rename: no link count for $f — nothing was changed" >&2
-                rm -rf "$rn_tmp"; return 1 ;;
-        esac
-        quoted=$(( quoted + q ))
-        [ "$h" -gt 0 ] || continue
-        links=$(( links + h )); touched=$(( touched + 1 ))
-        printf '  %s (%s link(s))\n' "$f" "$h"
-        # Staged, not written: a refusal on a LATER file must not leave this one repointed.
-        { cp "$rn_tmp/out" "$rn_tmp/w.$touched" && printf '%s\n' "$src" >> "$rn_tmp/srcs"; } || {
-            echo "rename: could not stage $f — nothing was changed" >&2; rm -rf "$rn_tmp"; return 1; }
-    # -type f: a symlink named *.md would otherwise be enumerated, and `cat > "$src"`
-    # follows it — rewriting the symlink's TARGET instead of the link, silently, and
-    # outside the vault when the target points there. A symlink whose target is itself
-    # inside the vault loses nothing by being skipped: the target is enumerated on its
-    # own and rewritten once.
-    done < <(cd "$vault" && find . -type f -name '*.md' -not -path './.git/*' | sed 's|^\./||')
+    _rn_sweep "$vault" base "$old_base" "$new_base" "$rn_tmp" || { rm -rf "$rn_tmp"; return 1; }
+    links=$rn_links; touched=$rn_touched; quoted=$rn_quoted
     # Writes happen here and only here, after every file has been read and counted, so a
     # refusal anywhere in the sweep leaves the vault exactly as it was.
     if [ "$apply" = "--apply" ] && [ -f "$rn_tmp/srcs" ]; then
@@ -1352,6 +1263,380 @@ rename_note() {
         printf 'rename: dry run — would move %s -> %s and repoint %s link(s) in %s file(s); %s quoted mention(s) stay as written (pass --apply)\n' \
             "$old_rel" "$new_rel" "$links" "$touched" "$quoted"
     fi
+}
+
+# One copy of the link-rewriting program, used by `rename` (MODE=base: the LAST path
+# component must equal OLD in full) and by `rename-project` (MODE=prefix: the FIRST
+# component, after any ./ or ../, must be the project folder). The counts travel in a file
+# the caller names, never on stderr, which is where awk writes its own diagnostics.
+# The code-vs-prose state machine below is the same three rules as `_lc_strip` inside
+# lint-collect (fence toggles, blank line resets, backticks split the line) — if you change
+# one, change the other; preflight 39 asserts both still carry all three.
+_rn_awk() {
+    LC_ALL=C awk -v MODE="$1" -v OLD="$2" -v NEW="$3" -v CNT="$4" '
+            function firstsep(s,   a, b, c, m) {
+                a = index(s, "|"); b = index(s, "#"); c = index(s, "^"); m = 0
+                if (a > 0) m = a
+                if (b > 0 && (m == 0 || b < m)) m = b
+                if (c > 0 && (m == 0 || c < m)) m = c
+                return m
+            }
+            # Compare the last path component in full, never a substring: [[note]] and
+            # [[note-two]] differ, and so do [[a/note]] and [[b/note]] only in prefix.
+            function retarget(inner,   m, tgt, rest, pre, base, i, p, ext) {
+                m = firstsep(inner)
+                if (m > 0) { tgt = substr(inner, 1, m - 1); rest = substr(inner, m) }
+                else       { tgt = inner; rest = "" }
+                if (MODE == "prefix") return reproject(tgt, rest)
+                pre = ""; base = tgt; i = 0
+                while ((p = index(substr(tgt, i + 1), "/")) > 0) i = i + p
+                if (i > 0) { pre = substr(tgt, 1, i); base = substr(tgt, i + 1) }
+                ext = ""
+                if (length(base) > 3 && substr(base, length(base) - 2) == ".md") {
+                    ext = ".md"; base = substr(base, 1, length(base) - 3)
+                }
+                if (base != OLD) return inner
+                hits++
+                return pre NEW ext rest
+            }
+            # A project rename moves a FOLDER: a target is repointed when its first path
+            # component (after any ./ or ../) is the project, never when a name merely
+            # contains it — [[proj-notes]] and [[other/proj/x]] are other things. An alias
+            # that IS the old project name is the project shown by name, so it follows.
+            function reproject(tgt, rest,   lead, body, p) {
+                lead = ""; body = tgt
+                while (1) {
+                    if (substr(body, 1, 3) == "../")     { lead = lead "../"; body = substr(body, 4) }
+                    else if (substr(body, 1, 2) == "./") { lead = lead "./";  body = substr(body, 3) }
+                    else break
+                }
+                if (index(body, OLD "/") != 1) return tgt rest
+                hits++
+                body = NEW substr(body, length(OLD) + 1)
+                p = index(rest, "|")
+                if (p > 0 && substr(rest, p + 1) == OLD) { rest = substr(rest, 1, p) NEW; aliases++ }
+                return lead body rest
+            }
+            # `project:` in the FIRST frontmatter block, its value exactly the old name, bare
+            # or quoted; the quoting and a trailing CR are kept.
+            function isfmproject(line,   pre, val, cr, q, inner, tail) {
+                if (!match(line, /^project:[ \t]*/)) return 0
+                pre = substr(line, 1, RLENGTH); val = substr(line, RLENGTH + 1); cr = ""; tail = ""
+                if (substr(val, length(val)) == "\r") { cr = "\r"; val = substr(val, 1, length(val) - 1) }
+                while (length(val) > 0 && (substr(val, length(val)) == " " || substr(val, length(val)) == "\t")) {
+                    tail = substr(val, length(val)) tail; val = substr(val, 1, length(val) - 1)
+                }
+                q = ""; inner = val
+                if (length(val) >= 2 && (substr(val, 1, 1) == "\"" || substr(val, 1, 1) == "\047") &&
+                    substr(val, length(val)) == substr(val, 1, 1)) {
+                    q = substr(val, 1, 1); inner = substr(val, 2, length(val) - 2)
+                }
+                if (inner != OLD) return 0
+                fmline = pre q NEW q tail cr
+                return 1
+            }
+            # A quotation is counted, not changed — so a run never claims to have
+            # repointed something it deliberately left alone.
+            function countquoted(s) { if (index(s, QMARK) > 0) quoted++ }
+            BEGIN { QMARK = (MODE == "prefix") ? OLD "/" : OLD }
+            MODE == "prefix" && FNR == 1 && $0 ~ /^---[ \t\r]*$/ { infm = 1; print; next }
+            infm && $0 ~ /^---[ \t\r]*$/ { infm = 0; print; next }
+            infm && isfmproject($0) { fields++; print fmline; next }
+            /^[[:space:]]*```/ { fence = !fence; countquoted($0); print; next }
+            fence              { countquoted($0); print; next }
+            !NF                { incode = 0; print; next }
+            # A backtick toggles code, except inside a link opened outside code: there the
+            # link runs to its own ]] whatever its alias carries. Splitting the line on
+            # backticks first cut `[[x|alias with `code`]]` in two, read the half link as
+            # unterminated and counted it as a quotation — 32 such links on the first real
+            # project rename (2026-12-14), and `rename` had skipped them the same way since
+            # it was written. _lc_strip drops only the code and leaves [[ ]] in the text, so
+            # the lint already read these links as links; this brings the rewrite in line.
+            {
+                s = $0; out = ""
+                while (s != "") {
+                    b = index(s, "`"); l = incode ? 0 : index(s, "[[")
+                    if (l > 0 && (b == 0 || l < b)) {
+                        j = index(substr(s, l + 2), "]]")
+                        if (j > 0) {
+                            out = out substr(s, 1, l + 1) retarget(substr(s, l + 2, j - 1)) "]]"
+                            s = substr(s, l + j + 3)
+                            continue
+                        }
+                    }
+                    if (b == 0) { if (incode) countquoted(s); out = out s; break }
+                    seg = substr(s, 1, b - 1)
+                    if (incode) countquoted(seg)
+                    out = out seg "`"; incode = !incode
+                    s = substr(s, b + 1)
+                }
+                print out
+            }
+            END { print hits + 0 " " quoted + 0 " " aliases + 0 " " fields + 0 > CNT }
+        ' "$5"
+}
+
+# The sweep shared by `rename` and `rename-project`: reads every *.md, stages every rewrite,
+# writes nothing. Results land in rn_links / rn_touched / rn_quoted / rn_alias / rn_fields /
+# rn_raw; the staged copies in <tmp>/w.N, their targets listed in <tmp>/srcs. Returns 1 on
+# any failure; the caller owns <tmp> and removes it.
+_rn_sweep() {
+    vault="$1"; mode="$2"; old="$3"; new="$4"; rn_tmp="$5"
+    case "$mode" in base) who=rename ;; *) who=rename-project ;; esac
+    rn_touched=0; rn_links=0; rn_quoted=0; rn_alias=0; rn_fields=0; rn_raw=0
+    # Read the list through a redirect, never `for f in $(find …)`: word splitting drops
+    # every name containing a space, and the run still reports success for the files it
+    # did reach. Measured 2026-08-04 on the first fixture that had such a name — the file
+    # kept a link to the old name and the summary said 2 files, exit 0. Process
+    # substitution rather than a pipe, because the counters below must survive the loop.
+    while IFS= read -r f; do
+        src="$vault/$f"
+        # raw/ is immutable by the package's own rule, and a project rename moves those files
+        # without opening them. A note rename has always swept them and keeps doing so —
+        # changing that is a different decision. What is left there is counted, never silent.
+        if [ "$mode" = prefix ]; then
+            case "/$f" in
+                */raw/*) LC_ALL=C grep -qF -e "[[$old/" "$src" 2>/dev/null && rn_raw=$(( rn_raw + 1 ))
+                         continue ;;
+            esac
+        fi
+        # C, because the stock macOS grep under a UTF-8 locale skips every LINE carrying
+        # invalid UTF-8 — the rest of the file matches, so no exit code betrays it. Found
+        # 2026-09-24 by running the gate under PATH=/usr/bin:/bin: a note whose only link sat
+        # on such a line was never repointed, and the run reported success. The same class
+        # as gnu-grep-returns-zero-matches-on-invalid-utf8, from the BSD side; every grep in
+        # this file that searches vault TEXT carries the pin.
+        LC_ALL=C grep -qF -e "$old" "$src" 2>/dev/null || continue
+        # The count travels on its OWN channel and never on stderr, which is where awk
+        # writes its own diagnostics. Measured 2026-09-15: gawk's "Invalid multibyte data"
+        # warning on a note with invalid UTF-8 landed in `$(( quoted + q ))`, the sweep died
+        # with exit 1 half way, and the files swept before it pointed at a name that was
+        # never moved. LC_ALL=C removes that warning's cause — the program compares bytes
+        # and carries no character class a C locale would blur — and the channel removes
+        # every other stderr line's route into the arithmetic.
+        rm -f "$rn_tmp/n"
+        _rn_awk "$mode" "$old" "$new" "$rn_tmp/n" "$src" > "$rn_tmp/out" 2>"$rn_tmp/err" || {
+            echo "$who: awk failed on $f — nothing was changed:" >&2
+            sed 's/^/  /' "$rn_tmp/err" >&2; return 1; }
+        h=""; q=""; al=""; fl=""
+        { read -r h q al fl < "$rn_tmp/n"; } 2>/dev/null
+        # Two non-negative integers or a refusal. Coercing a bad value to 0 would skip
+        # the file's links and still report success — the failure this guard replaces.
+        case "$h:$q:$al:$fl" in
+            *[!0-9:]*|:*|*:|*::*)
+                echo "$who: no link count for $f — nothing was changed" >&2
+                return 1 ;;
+        esac
+        rn_quoted=$(( rn_quoted + q ))
+        [ $(( h + fl )) -gt 0 ] || continue
+        # Every rewrite is a line-for-line substitution, so a line count that moved means the
+        # program did something else — refuse before anything is written.
+        if [ "$(LC_ALL=C awk 'END { print NR }' "$src")" != "$(LC_ALL=C awk 'END { print NR }' "$rn_tmp/out")" ]; then
+            echo "$who: the rewrite of $f changed its line count — nothing was changed" >&2; return 1
+        fi
+        # And a rewrite leaves nothing for itself to find: the same program over its own output
+        # has to count zero, or one form was half-handled.
+        rm -f "$rn_tmp/n2"
+        _rn_awk "$mode" "$old" "$new" "$rn_tmp/n2" "$rn_tmp/out" >/dev/null 2>&1
+        h2=""; fl2=""
+        { read -r h2 _ _ fl2 < "$rn_tmp/n2"; } 2>/dev/null
+        if [ "${h2:-x}:${fl2:-x}" != "0:0" ]; then
+            echo "$who: $f still points at $old after its own rewrite — nothing was changed" >&2; return 1
+        fi
+        rn_links=$(( rn_links + h )); rn_alias=$(( rn_alias + al )); rn_fields=$(( rn_fields + fl ))
+        rn_touched=$(( rn_touched + 1 ))
+        if [ "$fl" -gt 0 ]; then
+            printf '  %s (%s link(s), project field)\n' "$f" "$h"
+        else
+            printf '  %s (%s link(s))\n' "$f" "$h"
+        fi
+        # Staged, not written: a refusal on a LATER file must not leave this one repointed.
+        { cp "$rn_tmp/out" "$rn_tmp/w.$rn_touched" && printf '%s\n' "$src" >> "$rn_tmp/srcs"; } || {
+            echo "$who: could not stage $f — nothing was changed" >&2; return 1; }
+    # -type f: a symlink named *.md would otherwise be enumerated, and `cat > "$src"`
+    # follows it — rewriting the symlink's TARGET instead of the link, silently, and
+    # outside the vault when the target points there. A symlink whose target is itself
+    # inside the vault loses nothing by being skipped: the target is enumerated on its
+    # own and rewritten once.
+    done < <(cd "$vault" && find . -type f -name '*.md' -not -path './.git/*' | sed 's|^\./||')
+}
+
+# ── rename-project ───────────────────────────────────────────────────────────
+# Moves a whole project folder and repoints every pointer at it. `rename` moves one note
+# and matches the LAST path component; a project is the FIRST one, and a folder carries
+# more than links: the `project:` field of its notes and the lint baseline's keys, which
+# name the project. Found 2026-12-14 from live use — a vault project kept the product's old
+# name for weeks, with 1 989 links to it from 327 files outside its folder, because the
+# only tool moved one note and a hand-run `sed` would have rewritten quotations, note names
+# that contain the word, and prose that records the old name as history.
+#   * A pointer is updated, a quotation is not, exactly as in `rename`; the same program.
+#   * `[[old-notes]]` and `[[other/old/x]]` are not the project: only a first component.
+#   * The baseline is rewritten in place and re-sorted the way both `--seal` branches write
+#     it; lint-baseline.meta names no project and is left alone.
+#   * raw/ is moved, never opened.
+#   * Nothing is written until every file has been read; the tree must be clean before
+#     --apply, so the rename is one reviewable commit; the command never commits.
+#   * After the write it sweeps again and must find nothing — exit 3 if it does.
+rename_project() {
+    vault="${1:-}"; old="${2:-}"; new="${3:-}"; apply="${4:-}"
+    [ -n "$vault" ] && [ -n "$old" ] && [ -n "$new" ] || {
+        echo "rename-project: need <vault> <old-project> <new-project> [--apply]" >&2; return 1; }
+    case "$apply" in ""|--apply) ;; *) echo "rename-project: unknown argument '$apply'" >&2; return 1 ;; esac
+    [ -d "$vault" ] || { echo "rename-project: no vault at $vault" >&2; return 1; }
+    for rp_name in "$old" "$new"; do
+        case "$rp_name" in
+            /*|*/|-*|.*|*..*|*//*)
+                echo "rename-project: give a project path relative to the vault, got '$rp_name'" >&2; return 1 ;;
+            *[!A-Za-z0-9._/-]*)
+                echo "rename-project: '$rp_name' carries a character a project name does not (letters, digits, . _ - and / only)" >&2
+                return 1 ;;
+        esac
+    done
+    [ "$old" = "$new" ] && { echo "rename-project: the name does not change" >&2; return 1; }
+    [ -f "$vault/$old/_PROJECT.md" ] || {
+        echo "rename-project: $old is not a project here — no $old/_PROJECT.md" >&2; return 1; }
+    [ -e "$vault/$new" ] && { echo "rename-project: $new already exists in the vault" >&2; return 1; }
+    case "$new/" in "$old"/*) echo "rename-project: $new would sit inside $old" >&2; return 1 ;; esac
+    rp_parent=$(dirname "$new")
+    [ "$rp_parent" = . ] || [ -d "$vault/$rp_parent" ] || {
+        echo "rename-project: no folder $rp_parent for $new to land in" >&2; return 1; }
+
+    rp_git=0; rp_dirty=""
+    if git -C "$vault" rev-parse --git-dir >/dev/null 2>&1; then
+        rp_git=1
+        rp_dirty=$(git -C "$vault" status --porcelain 2>/dev/null)
+    fi
+    if [ "$apply" = --apply ] && [ -n "$rp_dirty" ]; then
+        echo "rename-project: the vault has uncommitted changes — commit or stash them first, so the rename is one reviewable commit:" >&2
+        printf '%s\n' "$rp_dirty" | sed -n '1,10p' | sed 's/^/  /' >&2
+        return 1
+    fi
+
+    rp_tmp=$(mktemp -d) || return 1
+    _rn_sweep "$vault" prefix "$old" "$new" "$rp_tmp" || { rm -rf "$rp_tmp"; return 1; }
+    rp_links=$rn_links; rp_touched=$rn_touched; rp_quoted=$rn_quoted
+    rp_alias=$rn_alias; rp_fields=$rn_fields; rp_raw=$rn_raw
+
+    rp_base="$vault/00-system/lint-baseline.txt"; rp_keys=0
+    if [ -f "$rp_base" ]; then
+        _rp_baseline "$old" "$new" "$rp_base" "$rp_tmp/bn" > "$rp_tmp/base.raw" 2>"$rp_tmp/err" || {
+            echo "rename-project: could not rewrite the lint baseline — nothing was changed:" >&2
+            sed 's/^/  /' "$rp_tmp/err" >&2; rm -rf "$rp_tmp"; return 1; }
+        { read -r rp_keys < "$rp_tmp/bn"; } 2>/dev/null
+        case "${rp_keys:-x}" in *[!0-9]*|"") echo "rename-project: no count from the baseline rewrite — nothing was changed" >&2
+                                         rm -rf "$rp_tmp"; return 1 ;; esac
+        LC_ALL=C sort -u "$rp_tmp/base.raw" > "$rp_tmp/base"
+        if [ $(( $(wc -l < "$rp_tmp/base") )) -ne $(( $(wc -l < "$rp_base") )) ]; then
+            echo "rename-project: two baseline lines became one under the new name — nothing was changed" >&2
+            rm -rf "$rp_tmp"; return 1
+        fi
+        rp_dup=$(cut -f1 "$rp_tmp/base" | LC_ALL=C sort | uniq -d)
+        if [ -n "$rp_dup" ]; then
+            echo "rename-project: the new name repeats a baseline key — nothing was changed:" >&2
+            printf '%s\n' "$rp_dup" | sed 's/^/  /' >&2; rm -rf "$rp_tmp"; return 1
+        fi
+    fi
+
+    rp_rc=0
+    if [ "$apply" = --apply ]; then
+        if [ -f "$rp_tmp/srcs" ]; then
+            i=0
+            while IFS= read -r s; do
+                i=$((i + 1))
+                cat "$rp_tmp/w.$i" > "$s"
+            done < "$rp_tmp/srcs"
+        fi
+        [ "$rp_keys" -gt 0 ] && cat "$rp_tmp/base" > "$rp_base"
+        if [ "$rp_git" = 1 ]; then
+            git -C "$vault" mv "$old" "$new" || {
+                echo "rename-project: links are rewritten but git mv failed — the folder was NOT moved; restore with git checkout" >&2
+                rm -rf "$rp_tmp"; return 1; }
+        else
+            mv "$vault/$old" "$vault/$new" || {
+                echo "rename-project: links are rewritten but the folder was NOT moved" >&2; rm -rf "$rp_tmp"; return 1; }
+        fi
+        printf 'rename-project: %s -> %s, %s link(s) repointed in %s file(s) (%s alias(es)), %s project: field(s), %s baseline rewrite(s); %s quoted mention(s) left as written; lint-baseline.meta untouched\n' \
+            "$old" "$new" "$rp_links" "$rp_touched" "$rp_alias" "$rp_fields" "$rp_keys" "$rp_quoted"
+        # The claim is verified, not inferred: the same sweep over the moved vault must find
+        # nothing left to repoint, and the baseline nothing left to rename.
+        rp_chk=$(mktemp -d) || { rm -rf "$rp_tmp"; return 1; }
+        if _rn_sweep "$vault" prefix "$old" "$new" "$rp_chk" >/dev/null; then
+            rp_left_links=$rn_links; rp_left_fields=$rn_fields
+        else
+            rp_left_links=x; rp_left_fields=x
+        fi
+        rm -rf "$rp_chk"
+        rp_left_keys=0
+        if [ -f "$rp_base" ]; then
+            rp_left_keys=x
+            _rp_baseline "$old" "$new" "$rp_base" "$rp_tmp/bn2" >/dev/null 2>&1 &&
+                { read -r rp_left_keys < "$rp_tmp/bn2"; } 2>/dev/null
+        fi
+        rp_left_dir=0; [ -e "$vault/$old" ] && rp_left_dir=1
+        printf 'after: links to %s/ %s · project: %s %s · baseline %s · old folder %s\n' \
+            "$old" "$rp_left_links" "$old" "$rp_left_fields" "$rp_left_keys" "$rp_left_dir"
+        [ "$rp_left_links:$rp_left_fields:$rp_left_keys:$rp_left_dir" = "0:0:0:0" ] || rp_rc=3
+        rp_dir="$new"
+    else
+        printf 'rename-project: dry run — would move %s -> %s and repoint %s link(s) in %s file(s) (%s alias(es)), %s project: field(s), %s baseline rewrite(s); %s quoted mention(s) stay as written (pass --apply)\n' \
+            "$old" "$new" "$rp_links" "$rp_touched" "$rp_alias" "$rp_fields" "$rp_keys" "$rp_quoted"
+        [ -n "$rp_dirty" ] && echo "note: the vault has uncommitted changes — --apply will refuse until they are committed"
+        rp_dir="$old"
+    fi
+    [ "$rp_raw" -gt 0 ] &&
+        printf '%s file(s) under raw/ still name %s/ — raw/ is immutable and was not opened\n' "$rp_raw" "$old"
+
+    # A heading that names the project is prose: a product's old name in history is not an
+    # identifier, and only the session can tell which is which. Named, never rewritten.
+    rp_word=$(basename "$old")
+    rp_prose=$(cd "$vault" && {
+        for f in "$rp_dir/_PROJECT.md" "$rp_dir/taskboard.md" "$rp_dir/architecture-map.md"; do
+            [ -f "$f" ] || continue
+            LC_ALL=C grep -n -w -F -e "$rp_word" "$f" | LC_ALL=C grep -E '^[0-9]+:#' | sed "s|^|$f:|"
+        done
+        [ -f 00-system/index.md ] &&
+            LC_ALL=C grep -n -F -e "[[$rp_dir/_PROJECT" 00-system/index.md |
+            LC_ALL=C grep -w -F -e "$rp_word" | sed 's|^|00-system/index.md:|'
+    })
+    if [ -n "$rp_prose" ]; then
+        echo "prose naming $rp_word — review by hand, the command does not rewrite it:"
+        printf '%s\n' "$rp_prose" | cut -c1-160 | sed 's/^/  /'
+    fi
+    rm -rf "$rp_tmp"
+    return "$rp_rc"
+}
+
+# The lint baseline names projects in two places: the key (`type:<project>` or
+# `type:<project>/<path>`) and paths inside the detail. A detail path is renamed only at a
+# boundary — `x/old/…` is another project's folder that happens to share the name.
+_rp_baseline() {
+    # FS and OFS are set in BEGIN, never through -v or -F: awk -v processes escapes in the
+    # value, so no backslash is handed to awk that way (see preflight 68).
+    LC_ALL=C awk -v OLD="$1" -v NEW="$2" -v CNT="$4" '
+        BEGIN { FS = OFS = "\t" }
+        function fixpath(p) {
+            if (p == OLD || index(p, OLD "/") == 1) { n++; return NEW substr(p, length(OLD) + 1) }
+            return p
+        }
+        function fixdetail(s,   out, i, prev, L) {
+            out = ""; L = length(OLD) + 1
+            while ((i = index(s, OLD "/")) > 0) {
+                if (i > 1) prev = substr(s, i - 1, 1)
+                else prev = (out == "") ? "" : substr(out, length(out), 1)
+                if (prev == "" || prev !~ /[A-Za-z0-9_.\/-]/) { out = out substr(s, 1, i - 1) NEW "/"; n++ }
+                else out = out substr(s, 1, i - 1 + L)
+                s = substr(s, i + L)
+            }
+            return out s
+        }
+        {
+            c = index($1, ":")
+            if (c > 0) $1 = substr($1, 1, c) fixpath(substr($1, c + 1))
+            for (k = 2; k <= NF; k++) $k = fixdetail($k)
+            print
+        }
+        END { print n + 0 > CNT }
+    ' "$3"
 }
 
 # ── obsidian-available ───────────────────────────────────────────────────────
@@ -3872,6 +4157,7 @@ case "${1:-}" in
     obsidian-available) shift; obsidian_available "${1:-}" ;;
     vault-name)         _timeout 2 obsidian vault info=name 2>/dev/null || true ;;
     rename)             shift; rename_note "${1:-}" "${2:-}" "${3:-}" "${4:-}" ;;
+    rename-project)     shift; rename_project "${1:-}" "${2:-}" "${3:-}" "${4:-}" ;;
     vault-sync)         shift; vault_sync "${1:-}" ;;
     stamp-field)        shift; stamp_field "${1:-}" "${2:-}" "${3:-}" ;;
     version)            brain_version ;;
