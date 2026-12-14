@@ -16,9 +16,10 @@
 
 Вызывается в любом чате где обсуждается проект — скилл читает контекст разговора,
 задаёт только недостающие вопросы и генерирует готовый пакет файлов:
-`CLAUDE.md`, `_PROJECT.md`, `taskboard.md` и setup-скрипт.
+`CLAUDE.md`, `_PROJECT.md`, `taskboard.md`, setup-скрипт и — для code и mixed
+проектов — `architecture-map.md`.
 
-**Установка:** загрузи папку `brain-onboarding/` zip-архивом в Claude.ai → Customize → Skills  
+**Установка:** загрузи готовый архив `brain-onboarding/brain-onboard.zip` в Claude.ai → Customize → Skills  
 **Триггер:** Slash command — `/brain-onboard`  
 **Работает в:** обычных чатах, проектах Claude.ai, Cowork
 
@@ -34,12 +35,23 @@
 
 ## Добавление новых скиллов
 
-Каждый скилл живёт в отдельной папке с `SKILL.md` (обязателен) и `LICENSE.txt`.
-Запакуй папку в zip и загрузи в Claude.ai → Customize → Skills.
+Каждый скилл живёт в отдельной папке с `SKILL.md` (обязателен) и `LICENSE.txt`, плюс
+zip, который и загружается в Claude.ai → Customize → Skills. Записи в нём лежат под именем
+папки скилла, а релизный гейт сверяет `SKILL.md` в архиве с исходником — поэтому после
+правки `SKILL.md` архив пересобирается из `chat-skills/`:
+
+```bash
+cd chat-skills && rm -f brain-onboarding/brain-onboard.zip \
+  && python3 -c 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1],"w",zipfile.ZIP_DEFLATED); [z.write(f) for f in sys.argv[2:]]; z.close()' \
+       brain-onboarding/brain-onboard.zip brain-onboarding/SKILL.md brain-onboarding/LICENSE.txt
+# или, где установлен `zip` (в стоковом Debian его нет):
+# zip brain-onboarding/brain-onboard.zip brain-onboarding/SKILL.md brain-onboarding/LICENSE.txt
+```
 
 ```
 chat-skills/
     [название-скилла]/
         SKILL.md      ← должен начинаться с YAML frontmatter (name + description)
         LICENSE.txt
+        <имя>.zip     ← то, что загружается; пересобирается после каждой правки SKILL.md
 ```

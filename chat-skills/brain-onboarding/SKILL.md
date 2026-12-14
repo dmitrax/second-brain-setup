@@ -9,7 +9,7 @@ Onboard a project into the Second Brain system (Claude Code + Obsidian vault).
 Scan the current conversation, ask only for missing information, generate a
 complete ready-to-use file package. No preamble — go straight to intake.
 
-System version: v1.9.0
+System version: v1.10.0
 
 ---
 
@@ -35,6 +35,7 @@ Two separate spaces connected by CLAUDE.md:
         raw/                          ← external source materials (immutable)
         wiki/                         ← compiled knowledge (Claude writes)
         sessions/                     ← session logs
+        output/                       ← generated artifacts (reports, briefs, pages)
 ```
 
 **Core rules:**
@@ -128,7 +129,7 @@ Label: `setup-[name].sh`
 # Second Brain setup: [Project Name]
 
 # Create vault project folder
-mkdir -p ~/Workspace/second-brain-vault/[name]/{raw,wiki,sessions}
+mkdir -p ~/Workspace/second-brain-vault/[name]/{raw,wiki,sessions,output}
 echo "✓ Vault folder created: ~/Workspace/second-brain-vault/[name]/"
 
 # SCENARIO A ONLY — remove the lines below if project folder already exists
@@ -167,7 +168,9 @@ Project: [name]
 3. Read `~/Workspace/second-brain-vault/[name]/taskboard.md` — current tasks: everything
    above `## Backlog` in full, the queue by its headings, `## Done` not at all
 4. If this is a code or mixed project: read `architecture-map.md` before any code work
-5. If `raw/` contains unprocessed files — notify user before ingesting
+5. Tasks with no progress for 3+ days → flag explicitly:
+   "🚨 [Task] stalled for N days. Reason: [reason]. Decompose now?"
+6. If `raw/` contains unprocessed files — notify user before ingesting
 - Do not full-scan the vault or the repository. Use `_PROJECT.md`, the architecture
   map, and `grep` to find specific notes — never load whole folders or scan all code.
 
@@ -193,6 +196,17 @@ Run `/brain-save` — updates wiki, taskboard, session log, and (for code projec
   "Before I do this — note: [risk]. Proceed?" If confirmed, execute without further
   hedging. One warning, not repeated. Skip the warning for mechanical tasks
   (refactor, formatting).
+
+## Obsidian CLI
+Requires Obsidian 1.12.7+ with CLI enabled (Settings → General → Command line interface).
+Obsidian must be running. The system works without CLI — it's optional enhancement.
+**The CLI is read-only here.** Queries only — `orphans`, `unresolved`, `deadends`,
+`vault info` — and each behind the guard
+`bash "$HOME/.claude/skills/second-brain/lib/brain.sh" obsidian-available "$HOME/Workspace/second-brain-vault"`:
+a zero exit from the CLI proves only that *some* vault is open. Nothing writes to the
+vault through the CLI — renames go through `brain.sh rename <vault> <old> <new> --apply`,
+frontmatter is edited directly. Address a query with `path=[name]/<note>.md`, never
+`file=<note>`, which resolves by name and silently targets another project's file.
 ```
 
 **Part 2 — Project (filled from conversation context).** No status section here, ever:
@@ -220,40 +234,50 @@ began life with a guaranteed finding.
 
 Label: `_PROJECT.md`
 
+The same shape `/brain-init` writes in Claude Code — frontmatter keys, section order and
+the matched English section names — so a project onboarded from a chat is indistinguishable
+from one created there.
+
 ```markdown
 ---
-project: [name]
-type: [code|content|config|mixed]
+tags: [project-manifest]
 created: [YYYY-MM-DD]
 updated: [YYYY-MM-DD]
 status: active
-brain-version: "v1.9.0"
+type: [code|content|config|mixed]
+brain-version: "v1.10.0"
 ---
 
-# [Project Name]
-
-[Same description as CLAUDE.md Project section — 1-2 paragraphs]
-
-## Current state
-
-[Detailed status: what exists, what decisions were made, what is pending.
-More detailed than CLAUDE.md — this is the source of truth for the project state.]
-
-## Key decisions
-
-[Significant decisions live as immutable `decision-*.md` notes in `wiki/`.
-List the active ones here as `[[wikilinks]]`. If none yet — write "No major decisions made yet."]
-
 ## For future Claude
-
-When starting a session on this project:
+Read this file at the start of EVERY session for project [name].
 - [Most important fact to know — specific, not generic]
 - [Second key fact]
 - [Third key fact if needed]
 
-Check `taskboard.md` for current priorities.
 For code work, read `architecture-map.md` before touching the codebase.
 External reference materials are in `raw/` — process with `/brain-ingest` before using.
+
+# _PROJECT.md — [name]
+
+## What this is
+[Same description as CLAUDE.md Project section — 1-2 paragraphs, in the vault's working language]
+
+## Goal
+[The concrete end result — what done looks like]
+
+## Current state
+[Status and open blockers only: what exists, what is pending. This is the source of truth
+for the project state — never a session recap.]
+
+## Stack / tools
+[Technologies and tools, if known from the conversation]
+
+## Working style
+[Preferences for this project, if known — preferences, not rules; rules go in CLAUDE.md]
+
+## Key decisions
+[Significant decisions live as immutable `decision-*.md` notes in `wiki/`.
+List the active ones here as `[[wikilinks]]`. If none yet — write "No major decisions made yet."]
 
 ## Last session
 (a matched section — `prose-budget` and the lint search for this heading literally, so
@@ -289,8 +313,15 @@ Label: `taskboard.md`
 - [ ] [Next task]
 
 ## Done
-[Empty — will fill as work progresses]
 ```
+
+Leave `## Done` empty — no placeholder line. When a task from the conversation is already
+finished, write it there as a closed task **with the date it was closed**:
+`- [x] YYYY-MM-DD …`. This is not decoration: `brain.sh archive` moves dated entries and
+cannot move undated ones, so an entry written without a date is one no tool will ever
+file. Turning a past conversation into a board is exactly where finished work gets written
+undated; if the closing date is unknown, ask in intake rather than invent one. A closed
+sub-item under an open task needs no date.
 
 ---
 
@@ -350,6 +381,7 @@ Output inline after the artifacts (not in a code block). Include the
 □ Copy _PROJECT.md → ~/Workspace/second-brain-vault/[name]/_PROJECT.md
 □ Copy taskboard.md → ~/Workspace/second-brain-vault/[name]/taskboard.md
 □ (code/mixed) Copy architecture-map.md → ~/Workspace/second-brain-vault/[name]/architecture-map.md
+□ Register the project: add `- [[[name]/_PROJECT|[name]]] — [one-line description], [type], active` under the projects heading of ~/Workspace/second-brain-vault/00-system/index.md (the path-with-alias form is what the lint reads; a bare `[[name]]` is reported `project-unregistered` forever)
 □ Open in Obsidian: add ~/Workspace/second-brain-vault as vault (if not already open)
 □ cd ~/Workspace/projects/[name] && claude
 □ Start working — /brain-save at session end
@@ -363,6 +395,7 @@ Output inline after the artifacts (not in a code block). Include the
 □ Copy _PROJECT.md → ~/Workspace/second-brain-vault/[name]/_PROJECT.md
 □ Copy taskboard.md → ~/Workspace/second-brain-vault/[name]/taskboard.md
 □ (code/mixed) Copy architecture-map.md → ~/Workspace/second-brain-vault/[name]/architecture-map.md → complete gaps on first code session
+□ Register the project: add `- [[[name]/_PROJECT|[name]]] — [one-line description], [type], active` under the projects heading of ~/Workspace/second-brain-vault/00-system/index.md (the path-with-alias form is what the lint reads; a bare `[[name]]` is reported `project-unregistered` forever)
 □ cd [your existing project folder] && claude
 □ Start working — /brain-save at session end
 □ Place external reference materials in raw/ as needed → /brain-ingest [file]

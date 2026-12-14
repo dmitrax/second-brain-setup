@@ -81,8 +81,11 @@ projects/dotfiles/        ← your code (existing repo)
     00-shared/            ← CRITICAL_FACTS.md, SOUL.md
 ```
 
-At session start, Claude reads `CRITICAL_FACTS.md` + `_PROJECT.md` + `taskboard.md`
-(~450 tokens) and immediately knows the full context. No re-explaining.
+At session start, Claude reads `CRITICAL_FACTS.md`, `_PROJECT.md`, and the part of
+`taskboard.md` above `## Backlog` in full — the queue only by its headings, `## Done` not at
+all — and immediately knows the full context. No re-explaining. What that read costs is
+measured: `/brain-lint` reports a `_PROJECT.md` over 32 KB and a board over 64 KB above
+`Backlog`.
 For code projects it also reads `architecture-map.md` — a route/module map that
 replaces repository scanning.
 
@@ -216,7 +219,7 @@ mv ~/Documents/second-brain-vault ~/Workspace/second-brain-vault
 |---|---|---|
 | `SKILL.md`, `commands/brain-*.md` | English | Claude Code (machine) |
 | `WORKFLOW.md` | Russian | User guide (human) |
-| `ВТОРОЙ_МОЗГ_v1.9.0.md` | Russian | Architecture reference |
+| `ВТОРОЙ_МОЗГ_v1.10.0.md` | Russian | Architecture reference |
 | `README.md` | English | GitHub |
 | `README_RU.md` | Russian | GitHub (an independent document for Russian readers, not a translation) |
 | `chat-skills/brain-onboarding/SKILL.md` | English | Claude.ai Skills (machine) |
@@ -225,10 +228,58 @@ mv ~/Documents/second-brain-vault ~/Workspace/second-brain-vault
 
 User guide and architecture doc in Russian:
 - [WORKFLOW.md](WORKFLOW.md) — step-by-step guide
-- [ВТОРОЙ_МОЗГ_v1.9.0.md](ВТОРОЙ_МОЗГ_v1.9.0.md) — full architecture
+- [ВТОРОЙ_МОЗГ_v1.10.0.md](ВТОРОЙ_МОЗГ_v1.10.0.md) — full architecture
 
 
 ## Changelog
+
+### v1.10.0 — 2026-12-14
+
+One new subcommand and two new findings, both about what a session reads at start, plus fixes
+found by using the package on three machines and three different `awk`s. `update.sh` is the
+whole upgrade: note formats, headings and existing vaults are untouched.
+
+- **`notes-for <vault> <path> [--project <p>]` says what the vault knows about one file of
+  code**, asked before changing it: every note that names the path literally, newest first,
+  with a decision's standing (`accepted`, `superseded→<note>`, `+corrected`) computed by the
+  same code as `catalog`. It does not search `sessions/`, `raw/` or `archive-*`. Nothing found
+  is a `none:` line and exit 2, never an empty output.
+- **`project-read` weighs the whole `_PROJECT.md`** (over 32 KB), because every byte of it is
+  read at session start. The section budgets could not see a link list: a live 162 KB file
+  answered `ok 30/30`. `prose-budget` prints the whole-file line too.
+- **`taskboard-read` weighs the board above `Backlog`** (over 64 KB, about 19k tokens). A live
+  board reached 14,087 lines with every counter green, because the counters asked how much
+  work was undone, not how much a session reads. The session start now reads above `Backlog`
+  in full, the queue by its headings, and `Done` not at all.
+- Fixes, each found by use:
+  - A version nobody can determine is `unknown`, never a release-shaped literal: an install
+    without git writes it, and `stamp-field` refuses to stamp it into `brain-version`
+    (exit 2, previous stamp kept).
+  - `save-report` names every item this session closed and left outside `Done`.
+  - `commit-scope` also names commits of other projects already ahead of upstream, which the
+    next push would carry.
+  - `rename` writes only after the whole sweep, counts links on its own channel, and reaches
+    lines carrying invalid UTF-8, stock macOS `grep` included.
+  - `sweep-closed` names every heading it empties, in the dry run too.
+  - The reference fields `supersedes` / `superseded-by` / `corrected-by` are read as lists in
+    both YAML forms: the flow form no longer reports notes on disk as prose, and the block
+    form, which read as empty, is checked at last.
+  - Under `mawk` and busybox `awk`, `catalog` and `notes-for` no longer open a list with a
+    comma (`superseded→,x`).
+  - A draft is exempt from aging while its project is not `active`.
+  - `obsidian-available` names why it refused — no CLI, not running, another vault, or no
+    answer in 2 s — instead of reporting every case as "not running".
+  - `release-check` run from an installed copy names that copy and points at a clone, and a
+    clone that is a git worktree or a submodule is no longer read as having no history.
+  - `vault-sync` stops the save on any unmerged path, including a conflicting autostash pop
+    that git reports as success, and in a worktree vault.
+
+`preflight.sh` grew 84 → 90 checks, and it now runs on `mawk` and on machines without `zsh`.
+
+**Upgrading from v1.9.0 → v1.10.0:** run `update.sh`, and nothing else. `project-read` and
+`taskboard-read` are new finding types, so on the first lint they show in the delta as NEW — a
+new metric, not new debt. The list-reading fix can surface `decision-ref` findings that were
+never checked before.
 
 ### v1.9.0 — 2026-09-15
 
