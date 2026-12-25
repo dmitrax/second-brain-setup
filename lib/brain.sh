@@ -3028,6 +3028,12 @@ save_report() {
     # ── 5. _PROJECT.md (Step 3) — owed unconditionally ───────────────────────
     if [ -n "$(_sr_sel any "$project/_PROJECT.md" <<<"$changes")" ]; then
         verdict ok "_PROJECT.md" "updated"
+    elif [ -n "${sr_log_note:-}" ] && [ "$(_lc_fm "$vault/$project/_PROJECT.md" updated)" = "$sr_sdate" ]; then
+        # The shape the log and the map already had: an earlier save of this session wrote
+        # the file and committed it. Narrower than the map on purpose — `updated:` alone is
+        # not enough, since another session may have saved this project earlier today; only
+        # an EXTENDED log says that this save is not the session's first.
+        verdict ok "_PROJECT.md" "written $sr_sdate by an earlier save of this session"
     else
         verdict MISSING "_PROJECT.md" "unchanged — Step 3 left no trace"
     fi

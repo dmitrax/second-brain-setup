@@ -3586,6 +3586,23 @@ if git -C "$xl" init -q . 2>/dev/null; then
     xl_c=$(bash "$LIBSH" save-report "$xl" mx 2>&1)
     grep -q 'ok       architecture map' <<<"$xl_c" ||
         missing+="a map already stamped today reads as a missing step — the same defect as the log, one step over"$'\n'
+    # The same shape in _PROJECT.md, found 2026-12-25 by measuring transcripts: a short second
+    # save extends the log and has nothing new for a file its first save already committed.
+    git -C "$xl" checkout -- . >/dev/null 2>&1
+    echo 'a second save' >> "$xl/mx/sessions/${xl_today}_1300_session.md"
+    xl_h=$(bash "$LIBSH" save-report "$xl" mx 2>&1)
+    grep -q 'ok       _PROJECT.md' <<<"$xl_h" ||
+        missing+="a second save in one session reads _PROJECT.md, committed by the first, as a missing step"$'\n'
+    git -C "$xl" checkout -- . >/dev/null 2>&1
+    # Two directions that must stay red. A NEW log is a session's first save, whatever another
+    # session stamped today; and an extended log over an old `updated:` is Step 3 skipped.
+    printf -- '---\ndate: %s\n---\nanother session\n' "$xl_today" > "$xl/mx/sessions/${xl_today}_1800_session.md"
+    xl_i=$(bash "$LIBSH" save-report "$xl" mx 2>&1)
+    grep -q 'MISSING  _PROJECT.md' <<<"$xl_i" ||
+        missing+="a new session's log with _PROJECT.md untouched passes on another session's stamp"$'\n'
+    rm -f "$xl/mx/sessions/${xl_today}_1800_session.md"
+    grep -q 'MISSING  _PROJECT.md' <<<"$xl_a" ||
+        missing+="an extended log excuses a _PROJECT.md whose updated: is not this session's date"$'\n'
     # And the direction that must NOT be swallowed: a map stamped long ago is still missing.
     printf -- '---\nupdated: %s\n---\n# map\n' "$PF_ANCIENT" > "$xl/mx/architecture-map.md"
     git -C "$xl" add -A >/dev/null 2>&1; git -C "$xl" commit -qm old-map >/dev/null 2>&1
