@@ -17,8 +17,8 @@ bash "$BRAIN" vault-sync "$VAULT"; rc=$?
 
 - **0** → synced, or skipped on purpose (local-only vault is supported). Proceed.
 - **2** → remote unreachable. Say so in one line and proceed; never let it block the work.
-- **3** → rebase conflict, vault is mid-rebase. **Stop, create nothing**, hand the listed
-  files to the user.
+- **3** → conflict: the vault holds unmerged files, from a stopped rebase or a stash that did
+  not re-apply. **Stop, create nothing**, hand the listed files to the user.
 
 This runs *before* the questions, not just before the writes. `/brain-init` appends to
 `00-system/index.md` — one of the registries every machine edits — so a stale checkout
@@ -275,16 +275,15 @@ Requires Obsidian 1.12.7+ with CLI enabled (Settings → General → Command lin
 Obsidian must be running. The system works without CLI — it's optional enhancement.
 **The CLI is read-only here.** Queries only — `orphans`, `unresolved`, `deadends`,
 `vault info` — and each behind the guard `bash
-"$HOME/.claude/skills/second-brain/lib/brain.sh" obsidian-available "$VAULT"`, one copy of
-code that everyone calls: a zero exit from the CLI proves only that *some* vault is open,
-and every path is relative to that one. Call the guard, never reconstruct it inline —
-every clause in it encodes a separate incident.
+"$HOME/.claude/skills/second-brain/lib/brain.sh" obsidian-available
+"$HOME/Workspace/second-brain-vault"`: a zero exit from the CLI proves only that *some* vault
+is open, and every path is relative to that one. Call the guard, never reconstruct it inline.
 
-Nothing writes to the vault through the CLI. `property:set` re-serializes the whole
-frontmatter block and loses data. `obsidian move` set a vault setting nobody asked for and
-then corrupted 8 places in 6 files from a stale cache, minutes after the call returned 0
-(measured 2026-08-04). Renames go through `bash "$BRAIN" rename "$VAULT" <old> <new>
---apply`, which repoints links itself; edit frontmatter directly with a normal file edit.
+Nothing writes to the vault through the CLI, `property:set` and `move` included: they rewrite
+more than they are given, partly after the call has returned 0. Renames go through
+`bash "$HOME/.claude/skills/second-brain/lib/brain.sh" rename
+"$HOME/Workspace/second-brain-vault" <old> <new> --apply`, which repoints links itself; edit
+frontmatter directly with a normal file edit.
 Address any query with `path=<project>/<name>.md` (exact), never `file=<name>` — `file=`
 resolves by name like a wikilink and silently targets another project's file.
 

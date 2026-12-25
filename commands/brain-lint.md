@@ -32,8 +32,9 @@ bash "$BRAIN" vault-sync "$VAULT"; rc=$?
 - **2** → remote unreachable. Say so in one line, and label the report as covering a
   possibly stale checkout — the findings are still worth having, the claim of
   completeness is not.
-- **3** → rebase conflict, vault is mid-rebase. **Stop.** Fix nothing: this command edits
-  what it finds, and edits on top of a half-finished rebase are unreviewable.
+- **3** → conflict: the vault holds unmerged files, from a stopped rebase or a stash that did
+  not re-apply. **Stop.** Fix nothing: this command edits what it finds, and edits on top of
+  unmerged files are unreviewable.
 
 Unlike the other commands, `/brain-lint` needs this for **reading**, not only for its own
 writes. Every verdict below is a claim about the whole vault; run on a checkout a week

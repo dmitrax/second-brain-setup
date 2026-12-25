@@ -62,7 +62,7 @@ Ask questions one by one:
 3. "How do you like working with AI? (tone, format, speed vs quality)"
 4. "What irritates you when working with AI?"
 
-Write to `00-shared/SOUL.md` in Russian.
+Write to `00-shared/SOUL.md` in the working language from Step 2.
 
 ```markdown
 # Soul

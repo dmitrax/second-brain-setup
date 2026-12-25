@@ -30,10 +30,10 @@ Act on the exit code — the outcome rules are the code's, not yours to re-deriv
   it to the user in **one** line and proceed with the save anyway. An unsaved session is
   a worse loss than a deferred sync, and the push at the end surfaces the divergence.
   Never let an unreachable remote block the save.
-- **3** → the rebase stopped on a conflict and the vault is mid-rebase. **Stop. Write
-  nothing.** The conflicting files are listed on stderr — hand them to the user. Writing
-  into a tree that is mid-rebase mixes two sessions' edits into one unreviewable diff,
-  and the conflict markers land inside the notes themselves.
+- **3** → conflict: the vault holds unmerged files, from a stopped rebase or a stash that did
+  not re-apply. **Stop. Write nothing.** The files are listed on stderr — hand them to the
+  user. Writing into such a tree mixes two sessions' edits into one unreviewable diff, and
+  the conflict markers land inside the notes themselves.
 
 `--autostash` (inside the helper) covers the common case of a previous session that
 edited the vault but never committed: that work is set aside, the rebase runs, and it is
@@ -147,9 +147,7 @@ count: 007                    ->  count: 7              value changed — data l
 ```
 
 Nothing warns about this and the exit code is 0. Editing the file directly touches
-one line and cannot reformat anything else. This is the only vault write that used
-the CLI at all, so `/brain-save` no longer needs the `_obsidian_available` guard —
-`/brain-lint` still uses it for its read-only queries.
+one line and cannot reformat anything else.
 
 A second reason not to reach for the CLI here: `property:set` reports success on
 frontmatter it failed to parse. On a file carrying the old `status: superseded-by: x`
@@ -237,7 +235,7 @@ project: $PROJECT
 # Session [YYYY-MM-DD_HHMM]
 
 ## What we did
-[brief summary — 2-5 sentences in Russian]
+[brief summary — 2-5 sentences, in the vault's working language]
 
 ## Decisions made
 [list decisions made in this session — if none, write "none"]
@@ -421,7 +419,7 @@ avoid an empty line: the graph is read as evidence that a relation holds, so a f
 one costs more than an absent one. Measured 2026-08-04: 6 decision notes across 4 projects
 carried the `_PROJECT` link alone, which was correct authoring against a rule that then
 demanded two — the rule was the defect, not the notes. Their siblings arrive later and
-link back; `/brain-lint` Step 4c reports the state without asking anyone to fake it.
+link back; `/brain-lint` reports the state as `wiki-no-sibling` without asking anyone to fake it.
 
 Then add the `[[wikilink]]` to this note from `_PROJECT.md` "Key decisions" section.
 
@@ -763,7 +761,6 @@ The push should fast-forward, because Step 0 pulled before the session was writt
 If it is still rejected, another machine pushed *during* this session — run
 `git -C "$VAULT" pull --rebase` and resolve. In the append-only registries
 (`00-system/index.md`, `00-system/connections.md`) the resolution is almost always
-"keep both sides": merge the entries and preserve each file's existing order —
-`index.md` is reverse-chronological, `connections.md` chronological. Do not
+"keep both sides": merge the entries and keep each file's order — both are newest first. Do not
 resurrect an entry the other side deliberately dropped: Step 6 trims `index.md` to
 the last ~8-10, so an entry missing on one side may have been rotated out, not lost.

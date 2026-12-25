@@ -27,8 +27,8 @@ bash "$BRAIN" vault-sync "$VAULT"; rc=$?
 
 - **0** → synced, or skipped on purpose (local-only vault is supported). Proceed.
 - **2** → remote unreachable. Say so in one line and proceed; never let it block the work.
-- **3** → rebase conflict, vault is mid-rebase. **Stop, write nothing**, hand the listed
-  files to the user.
+- **3** → conflict: the vault holds unmerged files, from a stopped rebase or a stash that did
+  not re-apply. **Stop, write nothing**, hand the listed files to the user.
 
 Also protects the *read*: Step 2 decides which notes to rewrite by looking at what is
 already in `wiki/`. On a stale checkout that survey silently misses notes another machine
@@ -68,7 +68,7 @@ For each existing note affected by the source:
 - Update `## For future Claude` if use case changed
 
 **What NOT to do:**
-- Do not delete accepted decisions (they live in decisions/)
+- Do not delete accepted decisions (they live in `wiki/` as `decision-*.md`)
 - Do not restructure notes unnecessarily
 - Do not add duplicate information
 
@@ -103,11 +103,10 @@ status: draft
 [[../_PROJECT|_PROJECT]] · [[wiki/<sibling>|<sibling>]]
 ```
 
-The frontmatter above is a MINIMUM — Step 0b named this project's own keys, and any it
-returned go in too. The `[[../_PROJECT|_PROJECT]]` backlink is mandatory: without it the
-note is unreachable from above, and `/brain-lint` reports it under `wiki-no-links`, which
-its own key table calls "the finding to act on". This template omitted the whole `## Links`
-line until 2026-08-19, so it manufactured that finding on every note it produced. Add a
+The frontmatter above is a MINIMUM — add this project's own keys, found the way
+`/brain-save` Step 0c finds them. The `[[../_PROJECT|_PROJECT]]` backlink is mandatory:
+without it the note is unreachable from above, and `/brain-lint` reports it under
+`wiki-no-links`, which its own key table calls "the finding to act on". Add a
 sibling link when a genuinely related note exists, and delete the placeholder — label and
 all — when this note is first on its topic: a fabricated relation costs more than a missing
 one, because the graph is read as evidence that the relation holds.

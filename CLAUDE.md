@@ -13,7 +13,8 @@
    Exit 0 → proceed. 2 → say so in one line and proceed. 3 → conflict, stop and report.
 1. Read `~/Workspace/second-brain-vault/00-shared/CRITICAL_FACTS.md` — user profile
 2. Read `~/Workspace/second-brain-vault/second-brain-setup/_PROJECT.md` — project overview
-3. Read `~/Workspace/second-brain-vault/second-brain-setup/taskboard.md` — current tasks
+3. Read `~/Workspace/second-brain-vault/second-brain-setup/taskboard.md` — everything above
+   `## Backlog` in full, the queue by its headings, `## Done` not at all
 4. Read `~/Workspace/second-brain-vault/second-brain-setup/architecture-map.md` — file structure
 5. Do not full-scan the vault or the repository. Use `_PROJECT.md`, the architecture
    map, and `grep` to find specific notes — never load whole folders.
@@ -43,7 +44,7 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
   session does the next piece of work while they run, never a blocking call followed by
   idling. Independent runs (several negative tests, the gate plus a vault sweep) start
   together, not one after the other.
-- The canonical copy of this preference is `00-shared/Working style` in the vault, which is
+- The canonical copy of this preference is `00-shared/CRITICAL_FACTS.md` in the vault, section `Working style`, which is
   in git and read at every session start on every machine. The global `~/.claude/CLAUDE.md`
   is neither, so a rule that lives only there exists on one machine
   [[decision-the-global-claude-md-never-receives-a-project-lesson-because-it-is-unversioned-and-unsynced]].
@@ -61,8 +62,8 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
 ### Key rules
 - No external dependencies: whatever `install.sh` ships must run with nothing the user
   has to install first. The release gate's PyYAML is dev-only and never shipped — see
-  the last rule in this list.
-- After editing SKILL.md or any brain-*.md → run `update.sh` to apply changes
+  the rule below on a check whose tool is missing.
+- After editing `SKILL.md`, `commands/*.md` or `lib/brain.sh` → run `update.sh` to apply changes
 - **Versioning: semver (MAJOR.MINOR.PATCH), and the bump is decided by what the INSTALLED
   package can newly DO — never by how much changed.**
   MINOR = it gained something a person would ask for by name: a command, a flag, a report,
@@ -207,7 +208,7 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
   notes of 100, the last two on 08-01, twice in one day). **An explicit template at hand
   beats a rule read two hundred messages ago** — so the fix lives in the template, at the
   point of writing, not in more prose elsewhere. Split the work by what is mechanical:
-  the **key** carries over and is checkable (`/brain-lint` Step 10b flags a key most
+  the **key** carries over and is checkable (`/brain-lint`'s `key-uniformity` flags a key most
   earlier entries carry and a new one lacks), the **value** is a judgement to be made per
   entry and must never be copied — the same session wrote a log tagged `zone: root` (it
   crossed both zones) and a decision note tagged `zone: backend` (it was about delivery).
@@ -344,18 +345,13 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
   `## In progress`. Same distortion already fixed once for `_PROJECT.md`, where total size
   was replaced by a prose budget. Checked by preflight 17.
   **The other half of "measure the part that hurts" is knowing when to stop measuring, and
-  a duplicate signal is worse than none.** The taskboard carried a third threshold on the
-  whole file alongside the two targeted ones, and measuring it 2026-08-04 showed it fired
-  exactly twice: once on `goprofi-voronka`, where `taskboard-inprogress` was already
-  reporting the same 1074 lines, and once here, where the 829 were `## Backlog` (501) — a
-  queue, not debt, which the `_PROJECT.md` link-list precedent says must not be counted at
-  all. One duplicate and one false out of two, so it was removed rather than re-aimed:
-  `In progress` (lines) and `Done` (entries) already measure everything that hurts, and a
-  combined figure would have restated them. Removing a check **silently retires every
-  finding it owned** — two keys left the baseline, which reads exactly like debt someone
-  cleared, so the removal is stated out loud and the baseline re-sealed deliberately. The
-  fixture in preflight 17 now asserts the key's **absence**, so the metric cannot return
-  by accident.
+  a duplicate signal is worse than none.** The taskboard has no threshold on the whole file:
+  `In progress` (open items in the largest block), `Done` (entries) and the read cost above
+  the queue already measure everything that hurts, and a combined figure would restate them
+  or count `## Backlog`, which is a queue, not debt. Removing a check **silently retires every
+  finding it owned**, which reads exactly like debt someone cleared, so a removal is stated
+  out loud and the baseline re-sealed deliberately. The fixture in preflight 17 asserts the
+  key's **absence**, so the metric cannot return by accident.
 - **A template needs a lighter setting, or it gets filled with nothing.** The decision
   note had one weight — Y-statement + Context + Alternatives rejected + Consequences +
   Review by — applied to decisions of every size. Measured 2026-08-04 across the vault:
@@ -948,7 +944,7 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
   and both directions, because in each case the whole risk is the second one.
 - Do not rename existing vault folders (breaks wikilinks in active vaults)
 - Do not reduce backward compatibility within a MAJOR version
-- Any guard function that shells out to an optional external CLI (e.g. `_obsidian_available()`)
+- Any guard function that shells out to an optional external CLI (e.g. `obsidian_available()`)
   must check the target process is already running and wrap the call in `timeout` — never
   let an optional integration cold-start a GUI app or hang the session
 - Never use `pgrep -f` to check if a GUI app is running before shelling out to its CLI —
@@ -974,7 +970,7 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
   *older* project, written when the name was unique — becomes ambiguous. So the trigger is
   not authoring discipline, and no amount of care at write time prevents it — the only
   defence is a vault-wide sweep that re-asks "is this basename still unique", which is why
-  it lives in `/brain-lint` Step 4b (checked by preflight 15) and runs on every lint, not
+  it lives in `/brain-lint` as `ambiguous-link` (checked by preflight 15) and runs on every lint, not
   only for new projects. Corollary for the author of the *new* file: reusing a basename
   from another project is itself the breaking change — check first, and if you reuse it
   anyway, fix the older project's bare links in the same pass.
@@ -983,21 +979,14 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
 - The same ambiguity applies to the `obsidian` CLI. Its `file=` argument is name-resolved
   by design — `obsidian --help`: *"file resolves by name (like wikilinks), path is exact
   (folder/note.md)"*. So never address a vault file with `file=<name>` in any command
-  (`move`, `links`, …); use `path=$PROJECT/<name>.md`. Project-qualifying
+  (`links`, `deadends`, …); use `path=$PROJECT/<name>.md`. Project-qualifying
   `file=` does not help — it is the wrong parameter, not a malformed value. With `file=`
-  the CLI takes the first shortest-path match vault-wide and then *writes* to it,
+  the CLI takes the first shortest-path match vault-wide and then acts on it,
   silently, exit code 0.
-  Confirmed live 2026-07-22: a `/brain-save` Step 0b run in one project stamped
-  `updated:` into a different project's `_PROJECT.md`; caught only by `git status`
-  in the vault. Fixed in
-  brain-save Step 0b, brain-lint Step 11, SKILL.md.
-- **The Obsidian CLI does not write to the vault at all.** "Verify afterwards which file
-  changed" stood here as the safeguard on mutating calls and could not fire: a call can
-  change a setting the GUI acts on minutes later, so **a verification placed after a call
-  cannot see damage that arrives after the verification**, and the rule a check can hold
-  whole is the absolute one. This is the third narrowing along one line, not a reversal:
-  `property:set` and `file=` addressing were dropped before it, both for writing silently
-  to the wrong place.
+- **The Obsidian CLI does not write to the vault at all.** Checking afterwards which file
+  changed is no safeguard: a call can change a setting the GUI acts on minutes later, so
+  **a verification placed after a call cannot see damage that arrives after the
+  verification**, and the rule a check can hold whole is the absolute one.
   Renames go through `brain.sh rename`, which repoints every link form itself and refuses a
   basename already taken elsewhere in the vault. It draws one line worth restating: **a
   pointer is updated, a quotation is not** — `[[name]]` in a session log points at a note
@@ -1011,7 +1000,7 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
   this.
   [[decision-the-cli-never-writes-because-a-check-after-the-call-cannot-see-later-damage]]
 - `path=` is relative to the *active* vault, so it does not fix the same failure one
-  level up: `_obsidian_available()` must compare `obsidian vault info=name` against
+  level up: `obsidian_available()` must compare `obsidian vault info=name` against
   `basename "$VAULT"`, not just check its exit code. Exit code alone confirms only that
   *some* vault is open — with another vault switched on in the GUI, a write lands there,
   silently, exit 0. Derive the expected name from `$VAULT`, never hardcode it (v1.5.0)
@@ -1022,7 +1011,7 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
   reinterpreted (`007` → `7`, actual data loss). No warning, exit 0. Measured 2026-07-22
   on a probe file. Edit frontmatter directly instead — it touches one line and cannot
   reformat anything else. The CLI stays for read-only queries (`orphans`, `unresolved`,
-  `deadends`, `links`) and `move`
+  `deadends`, `links`)
 - Decision-note supersession is TWO fields — `status: superseded` plus `superseded-by:
   <file>`. The old one-line `status: superseded-by: <file>` form is invalid YAML (a
   double colon is a compact nested mapping, which the parser rejects), so Obsidian
@@ -1036,8 +1025,8 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
   degree of change belongs in the *new* note's body, which must restate the parts of
   the old scope that still hold, not just the delta. An off-schema value is invisible
   to every `status`-based property query — same failure shape as the legacy
-  one-line supersession form above. `brain-lint` Step 10 flags any `status:` value
-  outside the three.
+  one-line supersession form above. `/brain-lint` flags any other value as
+  `decision-schema`.
   **The same ban binds every REFERENCE field — `supersedes`, `superseded-by`,
   `corrected-by` — or the hedge simply moves one field over.** The cost is not the one you
   would guess: the lint takes the whole value as a filename and reports `does not exist`
