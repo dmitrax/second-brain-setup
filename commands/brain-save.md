@@ -14,8 +14,8 @@ Vault: `~/Workspace/second-brain-vault/` → that is `$VAULT`.
 ## Step 0: Sync the vault before writing anything
 
 The vault is shared across machines, and some of its files are append-only registries
-that *every* session on *any* machine edits — `00-system/index.md` and the project's own
-`_PROJECT.md`. Writing this session
+that *every* session on *any* machine edits — `00-system/index.md`,
+`00-system/connections.md`, and the project's own `_PROJECT.md`. Writing this session
 on top of a stale checkout guarantees a conflict at push time, in exactly those files,
 every time. Pull first and the same write is a fast-forward.
 
@@ -195,7 +195,7 @@ context, the vault diff (`git -C "$VAULT" status --porcelain` and `git -C "$VAUL
 the repository's own diff and commits of today — and write the log from those, not from
 recollection. **Say in the log that compaction happened**, so the next session knows the
 account was reconstructed rather than remembered.
-`save-report` (Step 7) catches a step that wrote nothing at all, not a log that was written
+`save-report` (Step 8) catches a step that wrote nothing at all, not a log that was written
 thinly: only this instruction covers that.
 
 ```markdown
@@ -442,7 +442,7 @@ File: `$VAULT/$PROJECT/taskboard.md`
   ticked where it sits, or a `✅ Done 18.09` heading written above finished work, is not
   a move, and nothing files it afterwards. `brain.sh sweep-closed <taskboard> --apply`
   moves the closed top-level items of `In progress`; one closed in any other section is
-  moved by hand. Step 7's report names every item this session closed and left outside
+  moved by hand. Step 8's report names every item this session closed and left outside
   `Done` — measured on `goprofi-voronka`: 406 items closed in place over three months,
   its `Done` never filled once, and every save of the period reporting this step as done
 - New tasks → add to backlog or in-progress. Anything that is not current work goes
@@ -545,7 +545,43 @@ not a replacement for any single project's own `_PROJECT.md` history — droppin
 an entry here loses nothing, the full account stays in that project's own
 `_PROJECT.md`/`sessions/*.md`.
 
-## Step 7: Report what the save actually did
+## Step 7: Check for cross-project connections
+
+If this session produced knowledge applicable to OTHER projects, hand the entry to
+the command — do not edit the file:
+
+```bash
+bash "$BRAIN" connections-add "$VAULT/00-system/connections.md" "$(date +%F)" <<'ENTRY'
+[[<this-project>/wiki/<note>|short label]] → применимо в <other-project>: what carries over
+  the mechanism in one or two lines, in the vault's working language
+ENTRY
+```
+
+The delimiter is quoted (`<<'ENTRY'`) so the entry's own backticks, `$` and `[[...]]`
+reach the file as written — which also means **no variable expands inside it**: write
+the project and note names out, do not put `$PROJECT` in the body and expect it to
+resolve.
+
+It inserts the entry at the **top** of the knowledge-transfers section, refuses an
+empty entry, a missing section and an exact duplicate, and verifies the entry count
+grew by exactly one. Exit 0 added · 1 refused (the reason is on stderr — read it, do
+not fall back to editing the file by hand).
+
+**Why a command and not "add an entry".** Appending by hand puts the entry at the end of the
+file, under whatever old heading sits there, and nothing reports it: the file grew, the entry
+is there, `git diff` looks normal.
+
+There is deliberately **no size threshold and no rotation** for this file. Its entries
+are techniques ("a conditional deadline needs an observer in the code"), and a
+technique does not spoil with age — the date records when it was noticed. An age
+window would archive what has been confirmed by time, which is the opposite of the
+selection anyone wants. `SKILL.md` states what the file is: an index for Claude,
+reached by grep, and grep is recursive — so moving old entries to an archive note
+would not even save a read. The one place size costs anything is a session opening the
+file to append, and calling this command removes that read entirely. What retires an
+entry is being **wrong**, not being old — which `/brain-lint` Step 4 already asks for.
+
+## Step 8: Report what the save actually did
 
 Run this **after every write above and before the commit** — it reads the vault's
 working tree, so a commit first makes it see nothing:
@@ -584,7 +620,7 @@ visible trace — `brain-version` (0b), `local-conventions` (0c), the decision n
 architecture map (5) — and a block filled from memory reports what the session *meant* to do.
 The shell reports the facts, this step judges them.
 
-## Step 7b: Name anything in the tree that is not this save's
+## Step 8b: Name anything in the tree that is not this save's
 
 Still **before the commit**, and for the same reason: after it the tree is clean and
 there is nothing left to look at.
@@ -618,18 +654,18 @@ another project. When it does (exit 2), **name those commits and their project w
 ask to push** — their session may be holding them on purpose. It pushes nothing and holds
 nothing; whether to wait is the owner's call.
 
-## Step 8: Commit the vault, then push it
+## Step 9: Commit the vault, then push it
 
 ```bash
 cd "$VAULT" && git add -A && git commit -m "$(date +%F_%H%M) $PROJECT: <what this session changed>"
 ```
 
 Commit without asking: the user ran the save, and the commit is what keeps it. Commit by path
-instead of `-A` where Step 7b found another session's files.
+instead of `-A` where Step 8b found another session's files.
 
 Then `git push`. Push without asking when the owner has said the vault is pushed that way (a
 line in `CLAUDE.md` or in memory); otherwise ask once. Whatever the standing answer, ask when
-Step 7b named another project's commits: that answer covers this save, not theirs. No git or
+Step 8b named another project's commits: that answer covers this save, not theirs. No git or
 no remote: skip what cannot run, and say so.
 
 ## Result
@@ -650,8 +686,8 @@ Index:      updated / n/a
 step skipped: [step] — [reason]        ← one line per MISSING, or no such line at all
 
 Vault:      committed [hash], pushed / not pushed — [reason]
-foreign in tree: [what Step 7b named, and whose it is]   ← only when it named something
-push carries:    [the other projects' commits Step 7b named]   ← only when it named some
+foreign in tree: [what Step 8b named, and whose it is]   ← only when it named something
+push carries:    [the other projects' commits Step 8b named]   ← only when it named some
 ```
 The labels above are written in English here because this file is; **print them in the
 vault's working language** (`brain.sh vault-language`), and leave every identifier —
@@ -661,7 +697,8 @@ finding keys, paths, section and command names — exactly as it is. See `SKILL.
 
 The push should fast-forward, because Step 0 pulled before the session was written.
 If it is still rejected, another machine pushed *during* this session — run
-`git -C "$VAULT" pull --rebase` and resolve. In `00-system/index.md` the resolution is
-almost always "keep both sides": merge the entries, newest first. Do not
+`git -C "$VAULT" pull --rebase` and resolve. In the append-only registries
+(`00-system/index.md`, `00-system/connections.md`) the resolution is almost always
+"keep both sides": merge the entries and keep each file's order — both are newest first. Do not
 resurrect an entry the other side deliberately dropped: Step 6 trims `index.md` to
 the last ~8-10, so an entry missing on one side may have been rotated out, not lost.

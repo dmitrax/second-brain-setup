@@ -155,7 +155,8 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
   "$VAULT" pull --rebase --autostash`, skipped silently when the vault is not a git repo or
   has no remote (a local-only vault is a supported setup). The vault is shared across
   machines and several of its files are append-only registries that every session on every
-  machine edits — `00-system/index.md`, each project's `_PROJECT.md` — so writing on top of a stale checkout conflicts at push time by
+  machine edits — `00-system/index.md`, `00-system/connections.md`, each project's
+  `_PROJECT.md` — so writing on top of a stale checkout conflicts at push time by
   construction, in exactly those files, every time; pull first and the same write is a
   fast-forward. Two failure modes to get right, both found the hard way on 2026-07-26 when
   three such files conflicted at once: an unreachable remote must **not** block the save
@@ -1221,11 +1222,12 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
   it save a read: `SKILL.md` calls the file an index reached by grep, and grep is
   recursive, so an archive note in the vault is found identically. The one real cost of
   size is a session opening the file to append, which the command removes by not reading
-  it. What retires an entry is being **wrong**.
-  **Since 2026-12-25 no command prescribes writing it**, on a preregistered measurement of
-  transcripts: 85 entries written, one read, none surfaced by a search. The command and
-  its checks stay for whoever adds an entry by hand; do not put the step back without a
-  measurement that somebody reads the file.
+  it. What retires an entry is being **wrong**, which `/brain-lint` Step 4 already asks
+  for.
+  **Do not retire the file on one machine's silence.** Measured 2026-12-25 on transcripts:
+  one machine read it once per 85 entries written, the other 11 times per 54, and twice an
+  entry led a session to the note it needed. The step was removed on the first number and
+  restored the same day on the second.
   This is the fourth threshold in this package proposed against a number that was
   not the problem, after `_PROJECT.md` total size, the taskboard total, and the summed
   prose budget. Checked by preflight 46, including that no age threshold reappears in

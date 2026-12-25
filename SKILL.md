@@ -344,8 +344,7 @@ when a count looks low, re-run the literal forms under `LC_ALL=C` and compare.
 
 
 [[wikilinks]] in note bodies build the Obsidian graph. Without them the graph is empty.
-connections.md is a closed register of cross-project techniques: a search reaches it, no
-command adds to it. The graph lives in [[links]] inside notes.
+connections.md is an index for Claude only. The graph lives in [[links]] inside notes.
 
 **When creating any wiki note:**
 - The `[[../_PROJECT|_PROJECT]] backlink is mandatory — it is how a note is reached from

@@ -4,7 +4,8 @@ description: "Health check of the Second Brain vault: findings since the last ru
 
 # /brain-lint
 
-Vault health check: find issues, decide what to do about them.
+Vault health check: find issues, decide what to do about them, update cross-project
+connections.
 
 ## Scope
 Default: current project only. Read CLAUDE.md in current directory → find line `Project:`
@@ -193,13 +194,21 @@ Report and suggest a resolution. A decision note is never edited in place: super
 holds and only one supporting fact was disproved, mark it `corrected-by:` and leave
 `status` and body alone — `superseded` would falsely retire a rule still in force.
 
-## Step 4: _PROJECT.md, taskboard
+## Step 4: _PROJECT.md, taskboard, connections
 
 - `_PROJECT.md`: is `Current state` actually current, is `Last session` / `Последняя сессия` one line
   per session, is `updated:` present? Sizes are already measured in Step 1 — here judge the
   *content* those numbers point at.
 - taskboard: tasks in progress with no movement for 14+ days → move to stalled with a
   reason. Stalled for 30+ days → ask the user: still relevant?
+- `00-system/connections.md`: add connections this run revealed with
+  `brain.sh connections-add <file> <YYYY-MM-DD>` (entry on stdin — it puts the entry at
+  the top of the knowledge-transfers section; never edit the file to append, that is how
+  89 entries ended up under a heading dated weeks earlier). Drop the ones no longer true
+  — **being wrong is what retires an entry, never being old**: there is no age window and
+  no size threshold here on purpose, because these entries are techniques and a technique
+  does not spoil with age. Update `## Last updated: [TODAY] lint`. Only if something
+  actually changed — an unchanged file is a legitimate outcome, not a missed step.
 
 ## Step 5: Report the delta, not the backlog
 
