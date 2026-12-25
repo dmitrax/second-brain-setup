@@ -459,14 +459,15 @@ it is trusted exactly as much as a fresh one.
 |---|---|---|
 | project `CLAUDE.md` | every session, automatically, before the topic is known | facts that do **not** expire |
 | vault | on demand, via `_PROJECT.md` + grep | everything that changes |
-| auto-memory (`~/.claude/projects/*/memory/`) | on recall, by relevance | the user, not the project |
-| global `~/.claude/CLAUDE.md` | every session of **every** project | this machine and this person, never a project |
+| auto-memory (`~/.claude/projects/*/memory/`) | on recall, by relevance | the user, and what they said about how to work — never a second copy of a rule `CLAUDE.md` already states |
+| global `~/.claude/CLAUDE.md` | every session of **every** project | this machine, never a project |
+| `00-shared/GLOBAL_RULES.md` in the vault, where the global file imports it | every session of **every** project | the person, on every machine |
 
 **Nothing learned in a project is ever written to the global `CLAUDE.md`** — not a rule,
 not a lesson, not a measurement, however general it feels at the time. A lesson worth
 keeping goes to the vault if it is about this work, or into this package if it is about
 how the system itself should behave; both are versioned, reviewable and shared across
-machines. The global file has the widest reach of the four and the weakest guarantees, and
+machines. The global file has the widest reach of them all and the weakest guarantees, and
 the combination is what makes it the wrong home:
 
 - `~/.claude/` is **not a version-controlled directory** — no diff, no review, no rollback.
@@ -478,8 +479,10 @@ the combination is what makes it the wrong home:
 
 So a paragraph placed there is unversioned, unsynced, unchecked and loaded everywhere — the
 one file where a mistake is both most expensive and least visible. What legitimately lives
-there is what is true of the machine and its owner regardless of any project: paths,
-working language, how to be addressed, global tool prohibitions.
+there is what is true of this one machine: its paths, its tool prohibitions. What is true of
+the owner on every machine — how to be addressed, commit format, working style — goes into
+`00-shared/GLOBAL_RULES.md`, which is in the vault's git and travels with it; each machine's
+global file imports it with one line, `@~/Workspace/second-brain-vault/00-shared/GLOBAL_RULES.md`.
 
 The test is expiry, not importance — **can this be false tomorrow?** Versions, statuses,
 what is pinned, what is committed, which phase is active: all change, all go to the vault.
