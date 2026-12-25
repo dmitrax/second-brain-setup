@@ -3659,6 +3659,15 @@ if git -C "$cs" init -q . 2>/dev/null; then
     # records, reproduced here within the hour.
     grep -qF '00-system/index.md' <<<"$cs_out" &&
         cs_missing+="  a shared registry was listed as foreign — every save writes it"$'\n'
+    # A path holding a space, plain and as the target of a rename. `git status` quotes it in
+    # its line format, and the quote made six files of the project's own raw/ foreign in a
+    # live save on 2026-12-07.
+    mkdir -p "$cs/mine/raw"; printf -- 'x\n' > "$cs/mine/raw/Second brain report.md"
+    git -C "$cs" mv mine/_PROJECT.md "mine/re named.md"
+    cs_out=$(bash "$LIBSH" commit-scope "$cs" mine 2>&1); cs_rc=$?
+    [ "$cs_rc" -eq 0 ] ||
+        cs_missing+="  our own path with a space was called foreign (exit $cs_rc): $(grep -F 'mine/' <<<"$cs_out" | head -1)"$'\n'
+    git -C "$cs" mv "mine/re named.md" mine/_PROJECT.md
     # A neighbour's uncommitted file: named, and the exit code says answer it.
     printf -- 'y\n' > "$cs/theirs/wiki/note.md"
     printf -- 'z\n' > "$cs/_arch/other/wiki/note.md"

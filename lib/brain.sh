@@ -2694,14 +2694,22 @@ _sr_line() {   # <verdict> <label> <detail>
     printf '%-8s %-20s %s\n' "$1" "$2" "$3"
 }
 
-# Paths of one kind out of `git status --porcelain -uall` output.
+# Uncommitted paths of a vault, one `XY path` per line, the path as it is on disk.
+# Read with -z because the line format QUOTES any path holding a space (core.quotePath does
+# not switch that off), and a leading quote defeats every comparison with a project prefix:
+# on 2026-12-07 a save called six files of its own `raw/` foreign, beside the one that was.
+# Under -z a rename is two records, the new name first; the old one is dropped here.
+_git_changes() {   # <vault>
+    git -C "$1" status --porcelain -uall -z 2>/dev/null | tr '\0' '\n' |
+        LC_ALL=C awk 'skip { skip = 0; next } { print; if (substr($0, 1, 2) ~ /[RC]/) skip = 1 }'
+}
+
+# Paths of one kind out of _git_changes.
 #   want=new  untracked or added · want=mod  tracked and modified · want=any  either
-# A rename is reported as `R  old -> new`; the new name is the one that exists.
 _sr_sel() {   # <want> <prefix> ; changes on stdin
     awk -v want="$1" -v pfx="$2" '
         length($0) < 4 { next }
         { st = substr($0, 1, 2); p = substr($0, 4)
-          i = index(p, " -> "); if (i) p = substr(p, i + 4)
           if (index(p, pfx) != 1) next
           isnew = (st ~ /\?/ || st ~ /A/)
           if (want == "new" && !isnew) next
@@ -2768,7 +2776,7 @@ save_report() {
     sr_new=new
     if git -C "$vault" rev-parse --git-dir >/dev/null 2>&1; then
         sr_mode=git
-        changes=$(git -C "$vault" -c core.quotePath=false status --porcelain -uall 2>/dev/null)
+        changes=$(_git_changes "$vault")
         _sr_line base "working tree" "uncommitted changes in $vault (run BEFORE the commit)"
     else
         # No git: mtime is all there is, and it cannot tell a new file from an edited
@@ -4165,13 +4173,13 @@ commit_scope() {
     echo "commit-scope: scope is $project plus 00-system, 00-shared and .obsidian"
 
     # ── the tree: what `git add -A` would put into this save's commit ──
-    cs_changes=$(git -C "$vault" -c core.quotePath=false status --porcelain -uall 2>/dev/null)
+    cs_changes=$(_git_changes "$vault")
     if [ -z "$cs_changes" ]; then
         echo "commit-scope: the working tree is clean — nothing staged, nothing to name"
     else
-        # `R  old -> new` names the destination; the status letters are the first two
-        # columns and a space follows, so three characters come off the front.
-        cs_foreign=$(printf '%s\n' "$cs_changes" | sed 's/^...//; s/^.* -> //' |
+        # The status letters are the first two columns and a space follows, so three
+        # characters come off the front.
+        cs_foreign=$(printf '%s\n' "$cs_changes" | sed 's/^...//' |
                      _path_owner | awk -F'\t' -v me="$project" '$1 != me')
         if [ -z "$cs_foreign" ]; then
             echo "commit-scope: ok — every uncommitted path belongs to this save"
