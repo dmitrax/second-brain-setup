@@ -244,9 +244,7 @@ Project: [PROJECT]
 4. If code or mixed project: read [PROJECT]/architecture-map.md before any code work
 5. Do not full-scan the vault or repository. Use _PROJECT.md, architecture-map.md,
    and grep to find specific notes — never load whole folders or scan all code.
-6. Tasks with no progress for 3+ days → flag explicitly:
-   "🚨 [Task] stalled for N days. Reason: [reason]. Decompose now?"
-7. If raw/ contains unprocessed files — notify user before ingesting
+6. If raw/ contains unprocessed files — notify user before ingesting
 
 ### Critical thinking & safety
 - Do not flatter or auto-agree. If an approach is weak, unrealistic, or suboptimal,

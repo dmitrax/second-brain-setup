@@ -408,7 +408,7 @@ in older ones (same section, do not rename an existing heading just to match). S
 and open blockers only — never a session recap. If the full account of
 something already lives (or was just written this session) in a wiki note,
 `_PROJECT.md` does not restate it: replace the paragraph with a one-line pointer
-plus `[[wikilink]]`. Target ~10 lines. See
+plus `[[wikilink]]`. Step 4b measures the section against its limit. See
 [[decision-project-md-links-not-duplicates-wiki-because-recaps-belong-in-one-place]].
 
 ### Last session

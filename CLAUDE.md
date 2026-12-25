@@ -39,8 +39,8 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
   next maintainer, before anything else
 
 ## Long runs go to the background
-- `preflight.sh` takes minutes, `--mutate` takes tens of them, and a negative test is a
-  whole extra gate run over a mutated copy — so they are started in the background and the
+- `preflight.sh`, `--mutate` and a negative test, which is a whole extra gate run over a
+  mutated copy, are started in the background and the
   session does the next piece of work while they run, never a blocking call followed by
   idling. Independent runs (several negative tests, the gate plus a vault sweep) start
   together, not one after the other.
@@ -52,8 +52,10 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
 ## Critical thinking & safety
 - Do not flatter or auto-agree. If an approach is weak or suboptimal, say so
   plainly: what is wrong and what would be better.
-- Before any action that could break existing vaults or installations, warn in ONE line:
-  "Before I do this — note: [risk]. Proceed?" One warning, not repeated.
+- Before renaming or moving vault folders, a bulk write with `--apply`, deleting files or a
+  force-push, warn in ONE line: "Before I do this — note: [risk]. Proceed?" One warning, not
+  repeated. These are what breaks an existing vault or installation; a reversible step needs
+  no warning.
 
 ---
 

@@ -168,9 +168,7 @@ Project: [name]
 3. Read `~/Workspace/second-brain-vault/[name]/taskboard.md` — current tasks: everything
    above `## Backlog` in full, the queue by its headings, `## Done` not at all
 4. If this is a code or mixed project: read `architecture-map.md` before any code work
-5. Tasks with no progress for 3+ days → flag explicitly:
-   "🚨 [Task] stalled for N days. Reason: [reason]. Decompose now?"
-6. If `raw/` contains unprocessed files — notify user before ingesting
+5. If `raw/` contains unprocessed files — notify user before ingesting
 - Do not full-scan the vault or the repository. Use `_PROJECT.md`, the architecture
   map, and `grep` to find specific notes — never load whole folders or scan all code.
 
