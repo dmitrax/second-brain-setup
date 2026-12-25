@@ -3,6 +3,23 @@
 First-time setup: fill CRITICAL_FACTS.md and SOUL.md.
 Run once after installation, or to refresh your profile.
 
+## Step 0: Sync the vault
+
+```bash
+VAULT="$HOME/Workspace/second-brain-vault"
+BRAIN="$HOME/.claude/skills/second-brain/lib/brain.sh"
+bash "$BRAIN" vault-sync "$VAULT"; rc=$?
+```
+
+- **0** → synced, or skipped on purpose (local-only vault is supported). Proceed.
+- **2** → remote unreachable. Say so in one line and proceed; never let it block the work.
+- **3** → conflict, the vault holds unmerged files. **Stop, write nothing**, hand the listed
+  files to the user.
+
+Before the questions, and before the *read*: on a second machine the profile may already be
+filled in and pushed. A stale checkout still shows the placeholders, so Step 1 would ask
+ten questions again and overwrite the real answers.
+
 ## Step 1: Check current state
 
 Read `~/Workspace/second-brain-vault/00-shared/CRITICAL_FACTS.md`

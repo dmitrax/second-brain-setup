@@ -169,7 +169,7 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
   the refusal says how to clear it. Checked by preflight 4c, on both shapes, with a clean
   pop as the control. A sync step placed after the first write is not a weaker version of
   this rule, it is inert — preflight 12 checks presence, `timeout`, and that ordering
-  for **all four** commands (until v1.7.0 it checked only `/brain-save`, so the gap
+  for **all five** commands (until v1.7.0 it checked only `/brain-save`, so the gap
   between the rule and its one implementation was machine-invisible).
   **Reading needs the same sync, and needs it more.** The session-start protocol opens
   `_PROJECT.md` and `taskboard.md`; on a stale checkout they are present, readable and

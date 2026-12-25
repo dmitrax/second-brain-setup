@@ -1367,16 +1367,18 @@ if [ -f "$LIBSH" ]; then
 else
     missing+="lib/brain.sh is missing — there is nothing to sync with"$'\n'
 fi
-# All four commands touch the vault, so all four sync it. Until v1.7.0 this check looked
+# All five commands touch the vault, so all five sync it. Until v1.7.0 this check looked
 # at brain-save only, so the gap between the Block 2 rule ("a command that writes to the
 # vault") and the implementation (one command of four) was machine-invisible — the rule
-# existed, three commands ignored it, and nothing showed that.
+# existed, three commands ignored it, and nothing showed that. /brain-setup was the fifth,
+# missing from the list and from the rule until 2026-12-25.
 # Each pair is "command -> its first write": the sync must sit strictly above. A step
 # placed after the first write is not weaker, it is inert.
 for pair in \
     "brain-save.md:^## Step 0b" \
     "brain-init.md:^## Step 2" \
     "brain-ingest.md:^## Step 3" \
+    "brain-setup.md:^## Step 2" \
     "brain-lint.md:^## Step 5"; do
     cmd_name="${pair%%:*}"
     write_marker="${pair#*:}"
@@ -1402,7 +1404,7 @@ done
 if [ -n "$missing" ]; then
     fail "the vault-sync-before-write step was lost" "$missing"
 else
-    pass "all 4 commands sync the vault before their first write, pull under timeout"
+    pass "all 5 commands sync the vault before their first write, pull under timeout"
 fi
 
 # ─── 12b. Syncing before READING (the session-start protocol) ────────────────
