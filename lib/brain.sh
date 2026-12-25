@@ -198,10 +198,14 @@ usage: brain.sh <command> [args]
                                names it: every link whose FIRST path component is the
                                project (bare, aliased, #heading, ^block, ![[embed]], any
                                extension), an alias equal to the old name, `project:` in
-                               the first frontmatter block, and the lint baseline's keys
-                               and detail paths. Quotations in inline code and fences are
-                               counted, never changed; raw/ is moved, never opened; a
-                               heading that names the project is listed for the session.
+                               the first frontmatter block, a path written there as text
+                               (`sources:`, `superseded-by:`, any key) when it names
+                               something the project folder holds, and the lint baseline's
+                               keys and detail paths. A mention that names nothing there —
+                               `old/old`, a repository — is listed. Quotations in
+                               inline code and fences are counted, never changed; raw/ is
+                               moved, never opened; a heading that names the project is
+                               listed for the session.
                                Dry run without --apply. Refuses a dirty tree on --apply,
                                an existing target, and a source without _PROJECT.md.
                                Never commits. exit 0 done · 1 refused · 3 something still
@@ -1272,8 +1276,11 @@ rename_note() {
 # The code-vs-prose state machine below is the same three rules as `_lc_strip` inside
 # lint-collect (fence toggles, blank line resets, backticks split the line) — if you change
 # one, change the other; preflight 39 asserts both still carry all three.
-_rn_awk() {
-    LC_ALL=C awk -v MODE="$1" -v OLD="$2" -v NEW="$3" -v CNT="$4" '
+#
+# ENTF names a file listing the entries of the project folder, one per line; empty for
+# `rename`. It is what tells a path from a name that merely reads the same (see fixpaths).
+_rn_awk() {   # <mode> <old> <new> <counts file> <source> [<entries file>]
+    LC_ALL=C awk -v MODE="$1" -v OLD="$2" -v NEW="$3" -v CNT="$4" -v ENTF="${6:-}" '
             function firstsep(s,   a, b, c, m) {
                 a = index(s, "|"); b = index(s, "#"); c = index(s, "^"); m = 0
                 if (a > 0) m = a
@@ -1335,13 +1342,64 @@ _rn_awk() {
                 fmline = pre q NEW q tail cr
                 return 1
             }
+            # `s` starts right after "OLD/": is the next component something the project
+            # folder really holds? A `.md` entry also answers without its extension.
+            function isentry(s,   k, c, d) {
+                for (k = 1; k <= nent; k++) {
+                    if (index(s, ENT[k]) != 1) continue
+                    c = substr(s, length(ENT[k]) + 1, 1)
+                    d = substr(s, length(ENT[k]) + 2, 1)
+                    if (c ~ /[A-Za-z0-9_-]/ || (c == "." && d ~ /[A-Za-z0-9_-]/)) continue
+                    return 1
+                }
+                return 0
+            }
+            # A path written as plain text in the FIRST frontmatter block — `sources:`,
+            # `superseded-by:`, or a key only one project has — is a pointer exactly as a
+            # link is, and no link form covers it. The rename of 2026-12-14 left 93 of them
+            # dead in 62 notes and reported zero left; another project moved 26 files by hand
+            # ten days later. The project folder decides what is a path: the same notes carry
+            # `old/old` and `old/old.org`, which are GitHub repositories and must stay. What is
+            # left is listed, never silent. A [[link]] is the business of the pass below, which
+            # also knows about its alias.
+            function fixpaths(s,   out, i, j, pre, L, t) {
+                out = ""; L = length(OLD) + 1
+                while ((i = index(s, OLD "/")) > 0) {
+                    pre = out substr(s, 1, i - 1); j = length(pre)
+                    while (1) {
+                        if (j >= 3 && substr(pre, j - 2, 3) == "../")     j -= 3
+                        else if (j >= 2 && substr(pre, j - 1, 2) == "./") j -= 2
+                        else break
+                    }
+                    if ((j > 0 && substr(pre, j, 1) ~ /[A-Za-z0-9_.\/-]/) ||
+                        (j > 1 && substr(pre, j - 1, 2) == "[[" && index(substr(s, i), "]]") > 0))
+                        out = pre OLD "/"
+                    else if (isentry(substr(s, i + L))) { paths++; out = pre NEW "/" }
+                    else {
+                        t = substr(s, i)
+                        if (match(t, /[]` \t",;)]/)) t = substr(t, 1, RSTART - 1)
+                        left[++nleft] = t; out = pre OLD "/"
+                    }
+                    s = substr(s, i + L)
+                }
+                return out s
+            }
             # A quotation is counted, not changed — so a run never claims to have
             # repointed something it deliberately left alone.
             function countquoted(s) { if (index(s, QMARK) > 0) quoted++ }
-            BEGIN { QMARK = (MODE == "prefix") ? OLD "/" : OLD }
+            BEGIN {
+                QMARK = (MODE == "prefix") ? OLD "/" : OLD
+                if (ENTF != "") while ((getline e < ENTF) > 0) {
+                    if (e == "") continue
+                    ENT[++nent] = e
+                    if (length(e) > 3 && substr(e, length(e) - 2) == ".md")
+                        ENT[++nent] = substr(e, 1, length(e) - 3)
+                }
+            }
             MODE == "prefix" && FNR == 1 && $0 ~ /^---[ \t\r]*$/ { infm = 1; print; next }
             infm && $0 ~ /^---[ \t\r]*$/ { infm = 0; print; next }
             infm && isfmproject($0) { fields++; print fmline; next }
+            infm { $0 = fixpaths($0) }
             /^[[:space:]]*```/ { fence = !fence; countquoted($0); print; next }
             fence              { countquoted($0); print; next }
             !NF                { incode = 0; print; next }
@@ -1372,18 +1430,31 @@ _rn_awk() {
                 }
                 print out
             }
-            END { print hits + 0 " " quoted + 0 " " aliases + 0 " " fields + 0 > CNT }
+            END {
+                print hits + 0 " " quoted + 0 " " aliases + 0 " " fields + 0 " " paths + 0 > CNT
+                for (k = 1; k <= nleft; k++) print left[k] > CNT
+            }
         ' "$5"
 }
 
 # The sweep shared by `rename` and `rename-project`: reads every *.md, stages every rewrite,
 # writes nothing. Results land in rn_links / rn_touched / rn_quoted / rn_alias / rn_fields /
-# rn_raw; the staged copies in <tmp>/w.N, their targets listed in <tmp>/srcs. Returns 1 on
+# rn_paths / rn_raw; the staged copies in <tmp>/w.N, their targets listed in <tmp>/srcs, the
+# frontmatter mentions that are no path of the project in <tmp>/left. Returns 1 on
 # any failure; the caller owns <tmp> and removes it.
 _rn_sweep() {
     vault="$1"; mode="$2"; old="$3"; new="$4"; rn_tmp="$5"
     case "$mode" in base) who=rename ;; *) who=rename-project ;; esac
-    rn_touched=0; rn_links=0; rn_quoted=0; rn_alias=0; rn_fields=0; rn_raw=0
+    rn_touched=0; rn_links=0; rn_quoted=0; rn_alias=0; rn_fields=0; rn_raw=0; rn_paths=0
+    rn_ent=""
+    if [ "$mode" = prefix ]; then
+        # The folder is still under the old name before the move and under the new one in the
+        # after-write sweep. An empty list would read every path as "not ours" — a refusal.
+        rn_ent="$rn_tmp/entries"; rn_dir="$vault/$old"
+        [ -d "$rn_dir" ] || rn_dir="$vault/$new"
+        find "$rn_dir" -mindepth 1 -maxdepth 1 2>/dev/null | sed 's|.*/||' > "$rn_ent"
+        [ -s "$rn_ent" ] || { echo "$who: could not list $rn_dir — nothing was changed" >&2; return 1; }
+    fi
     # Read the list through a redirect, never `for f in $(find …)`: word splitting drops
     # every name containing a space, and the run still reports success for the files it
     # did reach. Measured 2026-08-04 on the first fixture that had such a name — the file
@@ -1415,20 +1486,21 @@ _rn_sweep() {
         # and carries no character class a C locale would blur — and the channel removes
         # every other stderr line's route into the arithmetic.
         rm -f "$rn_tmp/n"
-        _rn_awk "$mode" "$old" "$new" "$rn_tmp/n" "$src" > "$rn_tmp/out" 2>"$rn_tmp/err" || {
+        _rn_awk "$mode" "$old" "$new" "$rn_tmp/n" "$src" "$rn_ent" > "$rn_tmp/out" 2>"$rn_tmp/err" || {
             echo "$who: awk failed on $f — nothing was changed:" >&2
             sed 's/^/  /' "$rn_tmp/err" >&2; return 1; }
-        h=""; q=""; al=""; fl=""
-        { read -r h q al fl < "$rn_tmp/n"; } 2>/dev/null
-        # Two non-negative integers or a refusal. Coercing a bad value to 0 would skip
+        h=""; q=""; al=""; fl=""; pa=""
+        { read -r h q al fl pa < "$rn_tmp/n"; } 2>/dev/null
+        # Five non-negative integers or a refusal. Coercing a bad value to 0 would skip
         # the file's links and still report success — the failure this guard replaces.
-        case "$h:$q:$al:$fl" in
+        case "$h:$q:$al:$fl:$pa" in
             *[!0-9:]*|:*|*:|*::*)
                 echo "$who: no link count for $f — nothing was changed" >&2
                 return 1 ;;
         esac
         rn_quoted=$(( rn_quoted + q ))
-        [ $(( h + fl )) -gt 0 ] || continue
+        while IFS= read -r l; do printf '%s: %s\n' "$f" "$l"; done < <(sed 1d "$rn_tmp/n") >> "$rn_tmp/left"
+        [ $(( h + fl + pa )) -gt 0 ] || continue
         # Every rewrite is a line-for-line substitution, so a line count that moved means the
         # program did something else — refuse before anything is written.
         if [ "$(LC_ALL=C awk 'END { print NR }' "$src")" != "$(LC_ALL=C awk 'END { print NR }' "$rn_tmp/out")" ]; then
@@ -1437,19 +1509,18 @@ _rn_sweep() {
         # And a rewrite leaves nothing for itself to find: the same program over its own output
         # has to count zero, or one form was half-handled.
         rm -f "$rn_tmp/n2"
-        _rn_awk "$mode" "$old" "$new" "$rn_tmp/n2" "$rn_tmp/out" >/dev/null 2>&1
-        h2=""; fl2=""
-        { read -r h2 _ _ fl2 < "$rn_tmp/n2"; } 2>/dev/null
-        if [ "${h2:-x}:${fl2:-x}" != "0:0" ]; then
+        _rn_awk "$mode" "$old" "$new" "$rn_tmp/n2" "$rn_tmp/out" "$rn_ent" >/dev/null 2>&1
+        h2=""; fl2=""; pa2=""
+        { read -r h2 _ _ fl2 pa2 < "$rn_tmp/n2"; } 2>/dev/null
+        if [ "${h2:-x}:${fl2:-x}:${pa2:-x}" != "0:0:0" ]; then
             echo "$who: $f still points at $old after its own rewrite — nothing was changed" >&2; return 1
         fi
         rn_links=$(( rn_links + h )); rn_alias=$(( rn_alias + al )); rn_fields=$(( rn_fields + fl ))
-        rn_touched=$(( rn_touched + 1 ))
-        if [ "$fl" -gt 0 ]; then
-            printf '  %s (%s link(s), project field)\n' "$f" "$h"
-        else
-            printf '  %s (%s link(s))\n' "$f" "$h"
-        fi
+        rn_paths=$(( rn_paths + pa )); rn_touched=$(( rn_touched + 1 ))
+        rn_what="$h link(s)"
+        [ "$fl" -gt 0 ] && rn_what="$rn_what, project field"
+        [ "$pa" -gt 0 ] && rn_what="$rn_what, $pa frontmatter path(s)"
+        printf '  %s (%s)\n' "$f" "$rn_what"
         # Staged, not written: a refusal on a LATER file must not leave this one repointed.
         { cp "$rn_tmp/out" "$rn_tmp/w.$rn_touched" && printf '%s\n' "$src" >> "$rn_tmp/srcs"; } || {
             echo "$who: could not stage $f — nothing was changed" >&2; return 1; }
@@ -1471,6 +1542,8 @@ _rn_sweep() {
 # that contain the word, and prose that records the old name as history.
 #   * A pointer is updated, a quotation is not, exactly as in `rename`; the same program.
 #   * `[[old-notes]]` and `[[other/old/x]]` are not the project: only a first component.
+#   * A path written as text in the first frontmatter block is repointed when it names
+#     something the project folder holds; `old/old`, a repository, is not one and is listed.
 #   * The baseline is rewritten in place and re-sorted the way both `--seal` branches write
 #     it; lint-baseline.meta names no project and is left alone.
 #   * raw/ is moved, never opened.
@@ -1515,7 +1588,7 @@ rename_project() {
     rp_tmp=$(mktemp -d) || return 1
     _rn_sweep "$vault" prefix "$old" "$new" "$rp_tmp" || { rm -rf "$rp_tmp"; return 1; }
     rp_links=$rn_links; rp_touched=$rn_touched; rp_quoted=$rn_quoted
-    rp_alias=$rn_alias; rp_fields=$rn_fields; rp_raw=$rn_raw
+    rp_alias=$rn_alias; rp_fields=$rn_fields; rp_raw=$rn_raw; rp_paths=$rn_paths
 
     rp_base="$vault/00-system/lint-baseline.txt"; rp_keys=0
     if [ -f "$rp_base" ]; then
@@ -1555,15 +1628,15 @@ rename_project() {
             mv "$vault/$old" "$vault/$new" || {
                 echo "rename-project: links are rewritten but the folder was NOT moved" >&2; rm -rf "$rp_tmp"; return 1; }
         fi
-        printf 'rename-project: %s -> %s, %s link(s) repointed in %s file(s) (%s alias(es)), %s project: field(s), %s baseline rewrite(s); %s quoted mention(s) left as written; lint-baseline.meta untouched\n' \
-            "$old" "$new" "$rp_links" "$rp_touched" "$rp_alias" "$rp_fields" "$rp_keys" "$rp_quoted"
+        printf 'rename-project: %s -> %s, %s link(s) repointed in %s file(s) (%s alias(es)), %s project: field(s), %s frontmatter path(s), %s baseline rewrite(s); %s quoted mention(s) left as written; lint-baseline.meta untouched\n' \
+            "$old" "$new" "$rp_links" "$rp_touched" "$rp_alias" "$rp_fields" "$rp_paths" "$rp_keys" "$rp_quoted"
         # The claim is verified, not inferred: the same sweep over the moved vault must find
         # nothing left to repoint, and the baseline nothing left to rename.
         rp_chk=$(mktemp -d) || { rm -rf "$rp_tmp"; return 1; }
         if _rn_sweep "$vault" prefix "$old" "$new" "$rp_chk" >/dev/null; then
-            rp_left_links=$rn_links; rp_left_fields=$rn_fields
+            rp_left_links=$rn_links; rp_left_fields=$rn_fields; rp_left_paths=$rn_paths
         else
-            rp_left_links=x; rp_left_fields=x
+            rp_left_links=x; rp_left_fields=x; rp_left_paths=x
         fi
         rm -rf "$rp_chk"
         rp_left_keys=0
@@ -1573,18 +1646,23 @@ rename_project() {
                 { read -r rp_left_keys < "$rp_tmp/bn2"; } 2>/dev/null
         fi
         rp_left_dir=0; [ -e "$vault/$old" ] && rp_left_dir=1
-        printf 'after: links to %s/ %s · project: %s %s · baseline %s · old folder %s\n' \
-            "$old" "$rp_left_links" "$old" "$rp_left_fields" "$rp_left_keys" "$rp_left_dir"
-        [ "$rp_left_links:$rp_left_fields:$rp_left_keys:$rp_left_dir" = "0:0:0:0" ] || rp_rc=3
+        printf 'after: links to %s/ %s · project: %s %s · frontmatter paths %s · baseline %s · old folder %s\n' \
+            "$old" "$rp_left_links" "$old" "$rp_left_fields" "$rp_left_paths" "$rp_left_keys" "$rp_left_dir"
+        [ "$rp_left_links:$rp_left_fields:$rp_left_paths:$rp_left_keys:$rp_left_dir" = "0:0:0:0:0" ] || rp_rc=3
         rp_dir="$new"
     else
-        printf 'rename-project: dry run — would move %s -> %s and repoint %s link(s) in %s file(s) (%s alias(es)), %s project: field(s), %s baseline rewrite(s); %s quoted mention(s) stay as written (pass --apply)\n' \
-            "$old" "$new" "$rp_links" "$rp_touched" "$rp_alias" "$rp_fields" "$rp_keys" "$rp_quoted"
+        printf 'rename-project: dry run — would move %s -> %s and repoint %s link(s) in %s file(s) (%s alias(es)), %s project: field(s), %s frontmatter path(s), %s baseline rewrite(s); %s quoted mention(s) stay as written (pass --apply)\n' \
+            "$old" "$new" "$rp_links" "$rp_touched" "$rp_alias" "$rp_fields" "$rp_paths" "$rp_keys" "$rp_quoted"
         [ -n "$rp_dirty" ] && echo "note: the vault has uncommitted changes — --apply will refuse until they are committed"
         rp_dir="$old"
     fi
     [ "$rp_raw" -gt 0 ] &&
         printf '%s file(s) under raw/ still name %s/ — raw/ is immutable and was not opened\n' "$rp_raw" "$old"
+    if [ -s "$rp_tmp/left" ]; then
+        printf '%s mention(s) of %s/ in frontmatter name nothing in the project folder (a repository, say) — left as written:\n' \
+            "$(( $(wc -l < "$rp_tmp/left") ))" "$old"
+        sed -n '1,20p' "$rp_tmp/left" | sed 's/^/  /'
+    fi
 
     # A heading that names the project is prose: a product's old name in history is not an
     # identifier, and only the session can tell which is which. Named, never rewritten.
@@ -4131,7 +4209,7 @@ commit_scope() {
     cs_ahead=$(printf '%s' "$cs_list" | grep -c .)
     cs_pf=""
     for cs_c in $cs_list; do
-        cs_own=$(git -C "$vault" -c core.quotePath=false show --name-only --format= "$cs_c" |
+        cs_own=$(git -C "$vault" show -z --name-only --format= "$cs_c" | tr '\0' '\n' |
                  _path_owner | cut -f1 | LC_ALL=C sort -u)
         # Foreign: it touches some project and not this one. A commit touching only the
         # shared registries is nobody's, and one touching ours as well is ours.

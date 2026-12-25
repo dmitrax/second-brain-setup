@@ -3042,6 +3042,13 @@ printf -- '# x\n' > "$rp/_arch/proj/_PROJECT.md"
   printf -- 'inline `[[proj/wiki/a]]`\n\n'
   printf -- '```\nfenced [[proj/wiki/a]]\n```\n'; } > "$rp/other/note.md"
 printf -- 'spaced [[proj/wiki/a]]\n' > "$rp/other/a name with spaces.md"
+# Paths written as text in the frontmatter. The first real rename left 93 of them dead in
+# 62 notes behind an honest "links 0" (found 2026-12-25), and the same notes carried the
+# near-miss: `old/old`, a GitHub repository, which is no path of the vault.
+{ printf -- '---\nproject: other\n'
+  printf -- 'sources: ["proj/wiki/a.md", "see proj/raw/src.md, `proj/taskboard.md`", "CI proj/proj run 1", "_arch/proj/x.md"]\n'
+  printf -- 'superseded-by: proj/wiki/decision-proj-wins.md\nanswer-goes-to:\n  - ../proj/_PROJECT\n---\nbody proj/wiki/a.md\n'
+} > "$rp/other/fm.md"
 printf -- 'wiki-no-sibling:proj\t2 notes\nwiki-no-sibling:other\t1 notes\nscope-note:lifecycle-docs\tx proj/wiki/b.md=open _arch/proj/q.md=open\nmap-stale:other\tx\n' |
     LC_ALL=C sort > "$rp/00-system/lint-baseline.txt"
 (cd "$rp" && git init -q && git -c user.email=t@t -c user.name=t add -A &&
@@ -3077,6 +3084,13 @@ grep -qF 'coded [[newp/wiki/a|see `x` here]] tail' <<<"$rp_n" ||
 grep -qF 'fenced [[proj/wiki/a]]' <<<"$rp_n"   || missing+="rename-project rewrote a quotation inside a fence"$'\n'
 grep -qF 'spaced [[newp/wiki/a]]' "$rp/other/a name with spaces.md" 2>/dev/null ||
     missing+="rename-project skipped a file whose name carries a space"$'\n'
+rp_f=$(cat "$rp/other/fm.md" 2>/dev/null)
+for form in 'sources: ["newp/wiki/a.md", "see newp/raw/src.md, `newp/taskboard.md`", "CI proj/proj run 1", "_arch/proj/x.md"]' \
+            'superseded-by: newp/wiki/decision-proj-wins.md' '  - ../newp/_PROJECT' 'body proj/wiki/a.md'; do
+    grep -qxFe "$form" <<<"$rp_f" || missing+="rename-project mishandled a path written as text in the frontmatter, want: $form"$'\n'
+done
+grep -qF '1 mention(s) of proj/ in frontmatter name nothing in the project folder' <<<"$rp_out" ||
+    missing+="rename-project left a frontmatter mention and did not name it"$'\n'
 [ "$(sed -n 2p "$rp/newp/_PROJECT.md")" = 'project: newp' ] || missing+="rename-project left project: in the frontmatter"$'\n'
 [ "$(sed -n 5p "$rp/newp/_PROJECT.md")" = 'project: proj' ] ||
     missing+="rename-project rewrote a project: line outside the frontmatter"$'\n'
@@ -3090,7 +3104,7 @@ grep -qF 'x newp/wiki/b.md=open _arch/proj/q.md=open' <<<"$rp_b" ||
 [ "$rp_b" = "$(LC_ALL=C sort <<<"$rp_b")" ] || missing+="rename-project left the baseline out of the order --seal writes"$'\n'
 grep -qF '2 quoted mention(s) left as written' <<<"$rp_out" ||
     missing+="rename-project miscounted the quotations it left (want 2: one inline, one fenced)"$'\n'
-grep -qF 'after: links to proj/ 0 · project: proj 0 · baseline 0 · old folder 0' <<<"$rp_out" ||
+grep -qF 'after: links to proj/ 0 · project: proj 0 · frontmatter paths 0 · baseline 0 · old folder 0' <<<"$rp_out" ||
     missing+="rename-project did not verify and print what is left after the write"$'\n'
 # The after-write sweep must be able to say NO, or its zero is decoration: a file that can
 # be read but not written keeps its link, and the run has to end in exit 3.

@@ -137,8 +137,10 @@ bash "$HOME/.claude/skills/second-brain/lib/brain.sh" rename-project "$VAULT" \
 
 The same program as `rename`, matching the FIRST path component instead of the last: every
 link into the folder moves, `[[old-notes]]` and `[[other/old/x]]` do not. It also rewrites
-an alias equal to the old name, `project:` in each note's first frontmatter block, and the
-lint baseline's keys, and leaves `raw/` unopened. `--apply` refuses a dirty vault, so the
+an alias equal to the old name, `project:` in each note's first frontmatter block, a path
+written there as text (`sources:`, `superseded-by:`, any key), and the lint baseline's keys,
+and leaves `raw/` unopened. A frontmatter mention that names nothing in the project folder —
+`old/old`, a repository — stays and is listed. `--apply` refuses a dirty vault, so the
 rename is one commit you review; it never commits, and after the write it sweeps again and
 exits 3 if anything still points at the old name. Headings that name the project are
 listed, not rewritten — decide each by hand, since a product's old name in its history is
