@@ -650,6 +650,20 @@ another project. When it does (exit 2), **name those commits and their project w
 ask to push** — their session may be holding them on purpose. It pushes nothing and holds
 nothing; whether to wait is the owner's call.
 
+## Step 9: Commit the vault, then push it
+
+```bash
+cd "$VAULT" && git add -A && git commit -m "$(date +%F_%H%M) $PROJECT: <what this session changed>"
+```
+
+Commit without asking: the user ran the save, and the commit is what keeps it. Commit by path
+instead of `-A` where Step 8b found another session's files.
+
+Then `git push`. Push without asking when the owner has said the vault is pushed that way (a
+line in `CLAUDE.md` or in memory); otherwise ask once. Whatever the standing answer, ask when
+Step 8b named another project's commits: that answer covers this save, not theirs. No git or
+no remote: skip what cannot run, and say so.
+
 ## Result
 
 Write the block from the `save-report` output — the numbers are its numbers, not a
@@ -667,7 +681,7 @@ Arch map:   updated / n/a / [stated reason it was not]
 Index:      updated / n/a
 step skipped: [step] — [reason]        ← one line per MISSING, or no such line at all
 
-Don't forget: git add -A && git commit -m "[DATE]" && git push
+Vault:      committed [hash], pushed / not pushed — [reason]
 foreign in tree: [what Step 8b named, and whose it is]   ← only when it named something
 push carries:    [the other projects' commits Step 8b named]   ← only when it named some
 ```
