@@ -44,9 +44,9 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
   session does the next piece of work while they run, never a blocking call followed by
   idling. Independent runs (several negative tests, the gate plus a vault sweep) start
   together, not one after the other.
-- The canonical copy of this preference is `00-shared/CRITICAL_FACTS.md` in the vault, section `Working style`, which is
-  in git and read at every session start on every machine. The global `~/.claude/CLAUDE.md`
-  is neither, so a rule that lives only there exists on one machine
+- The canonical copy of this preference is `00-shared/GLOBAL_RULES.md` in the vault, which is
+  in git and which `~/.claude/CLAUDE.md` imports. A rule written into `~/.claude/CLAUDE.md`
+  itself exists on one machine
   [[decision-the-global-claude-md-never-receives-a-project-lesson-because-it-is-unversioned-and-unsynced]].
 
 ## Critical thinking & safety
