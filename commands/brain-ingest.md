@@ -1,3 +1,7 @@
+---
+description: "Process one source file from the raw/ folder of the current vault project into its wiki notes and decision notes. Argument: the project-relative path of the file."
+---
+
 # /brain-ingest
 
 Process a new source and integrate knowledge into the wiki.
@@ -145,11 +149,6 @@ supersedes:
 sources: ["$PROJECT/$ARGUMENTS"]
 ---
 
-## For future Claude
-**Use when:** questions about [decision topic].
-**Decision:** [one line]
-**Reason:** [why]
-
 In context of <X>, facing <Y>, we chose <Z> to achieve <W>, accepting <V>.
 
 [one line: the fact in the source that forced it]
@@ -167,11 +166,6 @@ date: [TODAY]
 supersedes:
 sources: ["$PROJECT/$ARGUMENTS"]
 ---
-
-## For future Claude
-**Use when:** questions about [decision topic].
-**Decision:** [one line]
-**Reason:** [why]
 
 In context of <X>, facing <Y>, we chose <Z> to achieve <W>, accepting <V>.
 

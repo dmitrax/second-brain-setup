@@ -1,3 +1,7 @@
+---
+description: "Create a new project in the Second Brain vault: its folder, _PROJECT.md, taskboard.md, an architecture map for code projects, and a CLAUDE.md in the current directory. Argument: the project name."
+---
+
 # /brain-init
 
 Create a new project in the Second Brain system.
@@ -337,7 +341,7 @@ Do not add CLAUDE.md to .gitignore.
 Inform the user:
 ```
 ✓ Private repo: CLAUDE.md can be committed.
-  git add CLAUDE.md && git commit -m "add: Second Brain config"
+  git add CLAUDE.md && git commit -m "docs: add second brain config"
   It will sync across devices automatically.
 ```
 

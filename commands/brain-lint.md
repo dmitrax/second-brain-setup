@@ -1,3 +1,7 @@
+---
+description: "Health check of the Second Brain vault: findings since the last run, broken links, contradictions between notes, stale project files. Covers the current project; --all covers the whole vault."
+---
+
 # /brain-lint
 
 Vault health check: find issues, decide what to do about them, update cross-project

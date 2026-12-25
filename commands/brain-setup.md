@@ -1,3 +1,7 @@
+---
+description: "First-time setup of the Second Brain vault profile, or a refresh of it: asks the owner the questions behind CRITICAL_FACTS.md and SOUL.md and writes both files."
+---
+
 # /brain-setup
 
 First-time setup: fill CRITICAL_FACTS.md and SOUL.md.

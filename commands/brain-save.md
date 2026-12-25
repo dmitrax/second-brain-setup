@@ -1,3 +1,7 @@
+---
+description: "Save the current session to the Second Brain vault: session log, wiki and decision notes, _PROJECT.md, taskboard, architecture map, index; then commit the vault and push it if the owner allows. Use when the user asks to save the session."
+---
+
 # /brain-save
 
 Save the current session to the vault. Execute steps in strict order.
