@@ -247,15 +247,12 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
   class above does not help here. Use flags that mean the same thing in GNU and BSD,
   or write both forms with a `||` fallback (`date -d "$1" +%s 2>/dev/null || date -j -f
   "%Y-%m-%d %H:%M:%S" "$1 00:00:00" +%s`). **Write that example out in full every time,
-  including the hours:** until 2026-08-04 this very line carried `date -j -f %Y-%m-%d
-  "$1" +%s`, and the rule below says what that cost. The failure is silent and always the same shape: the command
+  including the hours** — the next rule says why. The failure is silent and always the same shape: the command
   runs, the output is empty, the check goes green — `date -j` does not exist on that
   machine at all, and two `/brain-lint` steps reported zero findings instead of an
   error, caught only by diffing against a baseline that still carried them. Checked by
   preflight 20 for `date`, `stat`, `sed -i`, `readlink -f`, `grep -P`, and for `ls`
-  called in a prompt block at all. `ls` was named in that check's own rationale from the
-  start while its pattern list contained only flags — a rule and its check drifting apart
-  inside one function, which is why the list is now written out here.
+  called in a prompt block at all.
 - **A portable fallback has to agree with the branch it replaces, and "there is a `||`
   there" does not check that.** `date -j -f %Y-%m-%d "$1" +%s` is the BSD half of the
   example above and satisfied check 20 for as long as it existed, because check 20 asks
@@ -308,10 +305,7 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
 - **A threshold is measured at the moment of writing, and by one implementation.** A
   budget only `/brain-lint` measures is measured hours or days later by whoever happens
   to run the lint — so the session that caused the overrun never learns of it, and it is
-  attributable to nobody. Measured 2026-08-03: `_mac/mac-setup` went 51→62 and 28→35 in a
-  save at 22:03 and surfaced an hour later on another machine; in a single session this
-  project's own `_PROJECT.md` crossed its budget four times through ordinary status edits,
-  each time announced only by a hand-run lint. `/brain-save` Step 4b now calls
+  attributable to nobody. `/brain-save` Step 4b calls
   `brain.sh prose-budget` after the writes it measures (before them it would measure the
   previous state), and the thresholds live in `BUDGET_*` variables read by both callers —
   two copies of a threshold drift, and then a finding becomes something only one of the
@@ -323,9 +317,7 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
   write `lib/VERSION`, `brain.sh version` reads it, `/brain-init` stamps the real value
   instead of a literal, and `/brain-save` re-stamps `brain-version:` on every save. A
   version that is written once at project creation and then read by nobody is not a
-  record, it is decoration — measured 2026-08-03: 8 projects claimed `1.3`, two `1.5.0`,
-  none the released 1.6.0, and the literal in the template had to be hand-edited at every
-  release, which of course did not happen. Checked by preflight 4d.
+  record, it is decoration. Checked by preflight 4d.
   **A version nobody knows is `unknown`, never a literal shaped like a release.** The
   installers wrote `v1.0-dev` whenever `git describe` failed — a package downloaded as an
   archive — while every consumer tested for `unknown` alone, so the literal read as a real
@@ -333,8 +325,7 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
   code nobody can name. The unknown values live in ONE function, `_version_known`, read by
   `stamp-field` (which refuses to write such a value into `brain-version` and keeps the
   previous stamp — exit 2, a refusal and not a failure), by `release-check` and by
-  `save-report`. Found 2026-09-15 by enumerating the values before choosing one: the board
-  item proposed refusing `unknown`, and the second value was the worse of the two. Checked
+  `save-report`. Checked
   by preflight 4c (the refusal, and that it binds that key only) and by the install block,
   which installs from a copy with no `.git`.
 - A count over vault files states which markers it counts, and counts all of them.
@@ -958,9 +949,8 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
   (e.g. `_PROJECT.md`, which exists once per project) must use an explicit relative path,
   e.g. `[[../_PROJECT|_PROJECT]]` — never a bare `[[_PROJECT]]`. Obsidian resolves a bare
   link to the first shortest-path match and silently points at the wrong project's file.
-  This is not a `_PROJECT.md`-specific bug — it recurred 2026-07-15 for
-  `architecture-map.md` (14 bare links across 2 projects, confirmed via `obsidian links`)
-  and for notes duplicated across two projects (~12 links), and same-directory bare links
+  This is not specific to `_PROJECT.md`: `architecture-map.md` and notes duplicated across
+  two projects break the same way, and same-directory bare links
   are just as ambiguous as cross-directory ones — proximity does not disambiguate. Treat "filename is
   unique in this one project" as never sufficient reasoning on its own — check the whole
   vault before deciding a bare `[[link]]` is safe.
@@ -1016,8 +1006,7 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
   <file>`. The old one-line `status: superseded-by: <file>` form is invalid YAML (a
   double colon is a compact nested mapping, which the parser rejects), so Obsidian
   cannot read that note's frontmatter at all and it silently drops out of every property
-  query. Shipped in the template from the start; found 2026-07-22 in 2 live notes, both
-  fixed. Whole vault re-checked with a YAML parser afterwards: 393 blocks, 0 invalid
+  query
 - `status:` on a decision note holds exactly one of three values —
   `accepted` / `superseded` / `deprecated` — never a hedge like
   `partially-superseded-by <note>` for a decision that only reversed part of its
@@ -1064,21 +1053,11 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
   and the prose budget answered `ok, 30/30`, exit 0. A link list that grows legitimately
   as knowledge is still not owed a place in the start-up read — the repair is a verbatim
   move into a file beside it, reached by grep, never a deletion. Checked by preflight 25
-  and 69. (Until 2026-11-07 this bullet said "never total file length", true of the code
-  until `319f470` and false for a week after it.)
+  and 69.
   [[decision-the-whole-project-file-is-weighed-as-a-read-cost-because-a-prose-budget-cannot-see-a-link-list]]
-  (This bullet prescribed the summed ~60-line
-  budget until 2026-08-19, four weeks after the rule below retired it for firing in two
-  runs out of three. Nothing could see the contradiction: check 52 compares live docs
-  against the code but its file list is the four documentation files, and check 54 reads
-  what ships — so the one file loaded in full at every session start, before the topic is
-  known, was audited for retired thresholds by nobody. Now it is: check 54's scope
-  includes this file.) The earlier ~120-line total-size threshold summed prose (which
-  the rule forbids) together with link-list sections (`Key decisions` etc., which grow
-  legitimately with a project's decision count) — a well-kept large project could rank
-  as a worse violator than a small one hiding real duplication. Measured 2026-07-22:
-  `dimarch` carried 36 lines of legitimate decision links against 65 wiki notes while
-  its actual defect (141 lines of prose) hid inside the same total
+  The two are never one total: prose, which the rule forbids, and link lists, which grow
+  legitimately with a project's decision count, would hide each other, and a well-kept large
+  project would rank as a worse violator than a small one hiding real duplication
 - A vault search always carries `-F` (literal: note names, `[[wikilinks]]`, exact
   phrases) or `-E` (alternation, quantifiers) — never a bare `grep -r`. Without a flag
   the pattern is a *basic* regex: `[...]` is a character class while `|`, `+`, `?` and

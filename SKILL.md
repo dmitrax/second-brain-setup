@@ -80,12 +80,8 @@ belongs anywhere, it belongs in wiki/ (or the session log already created in Ste
 and `_PROJECT.md` gets a `[[wikilink]]` to it instead. This is a different axis from
 rewrite-not-append: that rule stops duplication *inside* one wiki note over time;
 this one stops duplication *between* `_PROJECT.md` and wiki/. Without this,
-`_PROJECT.md` accretes full session recaps that already exist elsewhere —
-confirmed live in this project's own `_PROJECT.md` before this rule was written,
-and again in `_PROJECT.md`'s own "For future Claude" section for `dimarch` (149
-lines, several entries duplicating decision notes almost verbatim) — that section
-had no governing step in `/brain-save` at all, unlike the other two, which is how
-it drifted furthest unnoticed.
+`_PROJECT.md` accretes full session recaps that already exist elsewhere, and its
+"For future Claude" drifts furthest, because it is the least often reread.
 
 **A project's `status:` says whether work is expected, and the tool believes it.**
 `active` (the default when the field is absent) against `reference` / `paused` /
@@ -322,11 +318,9 @@ lies, which is worse than no index. Two things it deliberately does not do: it n
 inside note bodies (that is what the search above is for), and it does not answer "what
 does the base know about this file of code" — that question has its own command, below.
 
-Standing is the part worth reading twice. Measured on the live vault the first time it ran:
-four decisions in `second-brain-setup` carry `corrected-by`, two of which nobody had in
-mind — a note that reads as fully correct while one of its supporting facts is already
-retracted is exactly the failure the `corrected-by` marker exists to prevent, and it only
-becomes visible in a listing that shows it.
+Standing is the part worth reading twice: a note can read as fully correct while one of its
+supporting facts is already retracted, and only a listing that shows `+corrected` makes that
+visible.
 
 **Before changing a file of code, ask what the vault knows about it — `brain.sh notes-for
 <vault> <path> [--project <p>]`.** One line per note that names the path literally, with a
@@ -473,9 +467,7 @@ language. Two reasons, and the second is the load-bearing one:
   the vault and read on every machine — localising it would make a change of working
   language rewrite the whole baseline, and the file is data, not a report;
 - "the explanation of a finding" above means the explanation **a session writes**, not
-  the string `lib/` emitted. Until 2026-08-04 nothing said which, and the same session
-  that wrote the language rule translated the details from Russian to English while
-  translating the report labels the other way — half and half, in one pass.
+  the string `lib/` emitted.
 
 The boundary is therefore drawn by *who prints it*, which is checkable, rather than by
 what kind of text it is, which needs a judgement on every string.

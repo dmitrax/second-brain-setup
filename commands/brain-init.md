@@ -71,12 +71,7 @@ are written in" below before writing anything.
 bash "$HOME/.claude/skills/second-brain/lib/brain.sh" version
 ```
 
-Until v1.7.0 this template carried a hardcoded `brain-version: "1.5.0"`, which had to be
-edited by hand at every release and of course was not — so every project created after
-v1.6.0 would have been stamped with a version it never ran. Measured 2026-08-03: 8
-projects claim `1.3`, two claim `1.5.0`, none claim 1.6.0, and no command reads or
-updates the field. It is stamped by `/brain-save` from now on, which is what makes it
-mean something.
+`/brain-save` stamps it again on every save, which is what makes it mean something.
 
 ### Which language the headings are written in
 
@@ -111,13 +106,8 @@ Then, and this is the part that is not free choice:
   both spellings are matched — but it rewrites history for no gain, and `/brain-save`
   already forbids it.
 
-Why English rather than "pick what fits the vault's language", which is what this file
-said until 2026-08-04: that instruction had no way to converge. Measured the same day on
-this vault — all 9 taskboards were English while `_PROJECT.md` was split 6 projects to 4,
-and a `/brain-init` run following the instruction literally produced a Russian taskboard
-unlike any of the nine. The split does not come from carelessness; it comes from asking a
-question that has two right answers. Making the matched vocabulary an identifier removes
-the question. Existing files are left exactly as they are.
+Matched headings are English because "pick what fits the vault's language" has two right
+answers and so never converges across projects. Existing files are left exactly as they are.
 
 ```markdown
 ---
@@ -187,12 +177,9 @@ its reasoning are in Step 3 above. The task *text* follows the vault's language.
 
 A closed task at the top level carries the date it was closed — `- [x] YYYY-MM-DD …`.
 This is not decoration: `archive` moves dated entries and cannot move undated ones, so an
-entry written without a date is one no tool will ever be able to file. Measured
-2026-08-04 in this project — 35 closed entries, 2 of them dated, and a threshold that no
-amount of running `archive` could satisfy. `sweep-closed` warns about undated items, but
-it warns *after* the item has already lost its date, which is too late to be the only
-place this is said. A closed **sub-item** under an open task needs no date; it is not an
-archivable entry and is not counted as one.
+entry written without a date is one no tool will ever be able to file. `sweep-closed` warns
+about undated items, but only *after* the item has lost its date. A closed **sub-item** under
+an open task needs no date; it is not an archivable entry and is not counted as one.
 
 ## Step 3c: Create architecture-map.md (code / mixed projects only)
 
@@ -300,7 +287,8 @@ resolves by name like a wikilink and silently targets another project's file.
 
 **Important:** Block "Rules" is filled from answers to questions 5 and 6.
 If the user gave explicit technical rules — copy them here verbatim.
-If no rules were stated — write sensible defaults based on the stack.
+If no rules were stated — write "None recorded yet." and nothing else: general practice for a
+stack is what the model already knows, and a rule nobody asked for reads as one somebody did.
 
 **From answer 5, only the constraints reach this file** — "pnpm, never npm", "python via
 pyenv, the system one breaks X", a build command that cannot be guessed. They go into
@@ -308,22 +296,13 @@ pyenv, the system one breaks X", a build command that cannot be guessed. They go
 services the project uses — is already written by Step 3 into `_PROJECT.md` and by Step 3c
 into `architecture-map.md`, and `/brain-save` keeps both current. A third copy here would
 be the only one no command ever updates, and for a public repo Step 5 also puts this file
-in `.gitignore`, so it is the one copy nobody sees changing. Until v1.7.0 the template did
-carry a `### Stack and tools` section: measured 2026-08-04 in `second-brain-setup`, its
-copy still named three bash scripts six weeks after `lib/brain.sh` became the fourth,
-while the vault copy was right the whole time. Checked by preflight 10b.
+in `.gitignore`, so it is the one copy nobody sees changing. Checked by preflight 10b.
 
 **The template has no status section on purpose.** This file loads in full at every
 session start, before the topic is known, so it holds only what cannot expire — rules,
 prohibitions, hardware limits, resolved gotchas. Project status lives in `_PROJECT.md`
 and `taskboard.md`. Do not add `## Current state` / `## Статус` here later either;
 see `SKILL.md`, "What belongs where".
-
-Stack-specific rule examples:
-- Arch Linux: "backup before editing any config", "AUR only via [manager]"
-- Python: "virtual environment mandatory", "type hints for public functions"
-- Node.js: "use npm ci, not npm install", "never commit node_modules"
-- Telegram bot: "log all errors", "no hardcoded tokens"
 
 ## Step 5: Handle .gitignore based on $REPO_VISIBILITY
 

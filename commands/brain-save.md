@@ -65,24 +65,14 @@ Exit 0 clean · 2 findings · **1 the file could not be read**, which is an erro
 pass. Report each finding in one line and offer to fix it; do not fix it silently — the
 file has no history in a public repo, where `/brain-init` puts it in `.gitignore`.
 
-Why this is a call and why it is unconditional. The rules it measures are old, and both
-places that enforced them enforce them at *creation*: preflight checks the template
-`/brain-init` writes, and the prose above only applies when a session already had a
-reason to open the file. So a file that acquired a state section afterwards kept it for
-as long as nobody happened to read it. Measured 2026-08-05 across the live projects: 2 of
-7 carried `## Current state`, 3 carried a `Stack` inventory, and one of those state
-sections claimed 30 tables against 45 on disk — found by a person reading the file, which
-is precisely the reader this file is supposed to be saving time for.
+Why unconditional: the prose above only applies when a session already had a reason to open
+the file, so a state section added later would stay for as long as nobody happened to read it.
 
 **Whenever the file is open, check Block 2 does not restate the inventory.** A
 `Stack` / `Стек` section listing languages, frameworks or scripts is the third copy of
 what `_PROJECT.md` and `architecture-map.md` already carry: move any constraint out of it
 into the rules list, then delete the section. Do not "update" it — an unowned copy drifts
-again. Projects created before v1.7.0 almost all have one, because `/brain-init` wrote it
-and the trigger above used to ask this step to keep it current. Measured 2026-08-04 in
-`second-brain-setup`: three bash scripts listed for six weeks after `lib/brain.sh` became
-the fourth, while the vault copy was correct throughout — nothing compares the two, which
-is why the drift is silent and why the fix is deletion rather than a rewrite.
+again, and nothing compares it with the vault copy, so the drift is silent.
 
 **Write only what cannot expire, and phrase it so it cannot.** Apply the expiry test
 from `SKILL.md` ("What belongs where"): anything that can be false tomorrow — a version,
@@ -114,13 +104,9 @@ nothing true to stamp, and the project's previous stamp is kept. Say so in one l
 running `update.sh` from a git clone is the fix. Stamping the non-answer would overwrite
 the last real record with it, silently.
 
-**Why `brain-version` is stamped here.** It used to be written once by `/brain-init` from
-a hardcoded literal and then read or updated by nobody — a field that recorded the version
-a project was *created* under, drifting silently from the version actually in use
-(measured 2026-08-03: 8 projects on `1.3`, two on `1.5.0`, none on 1.6.0). Stamping the
-real installed version on every save turns it into a fact: if a machine has been running
-an un-updated copy, the vault now shows it, with dates, instead of everyone assuming the
-fleet is in sync.
+**Why `brain-version` is stamped here.** Stamping the real installed version on every save
+makes it a fact: if a machine has been running an un-updated copy, the vault shows it, with
+dates.
 
 **Compare only real stamps.** A value is a stamp if it is in the format
 `brain.sh version` prints — `v<MAJOR>.<MINOR>.<PATCH>`, optionally followed by
@@ -184,15 +170,6 @@ been silently wrong, which is worse than omitting it.
 
 If the command runs clean and reports no extra keys, the templates below are complete
 as written.
-
-Why this is a call and not a code block here: it was one, and both of its halves were
-broken in ways nothing reported. The `CLAUDE.md` half referenced a variable this package
-never assigns, so it grepped an empty filename and printed nothing, always. The
-session-log half used a glob, and in the session's shell — zsh on macOS — an unmatched glob
-aborts the command before `2>/dev/null` can apply, so on a project with no logs yet the
-whole step produced a shell error and no result, exit 0. Both were invisible to
-`preflight` 16, which checked that this step exists and sits above the templates, not
-that it runs.
 
 ## Step 1: Create session log
 
@@ -473,10 +450,6 @@ Target ~15-20 lines regardless of project size. When adding a new fact:
 - If a bullet has aged into a fact no longer surprising or safety-critical for a
   first-time-this-session read, drop it — it's still findable via Tier 2 grep in
   wiki/, that's what wiki/ is for.
-This section previously had no governing rule at all (unlike the two above) and
-was the one that drifted furthest unnoticed as a result — confirmed live in
-`dimarch`'s `_PROJECT.md` (149 lines, several entries duplicating decision notes
-almost verbatim) before this rule was written.
 
 `updated:` frontmatter field was already bumped in Step 0b.
 
@@ -523,8 +496,7 @@ On **2**, name the overrun in the result block and act on it now, in this sessio
   quietly archive the entries this very session just closed: pass today's date and they
   stay), and without `--apply` it is a dry run that prints what it *would* move and exits
   **0**. Reporting "archived" off that exit code moves nothing and looks like success;
-  read the line, not the code. Until 2026-08-04 this step named the bare command, which
-  exits 1 as written. **A top-level task
+  read the line, not the code. **A top-level task
   gets `YYYY-MM-DD` at the moment you close it** — `- [x] 2026-08-04 …`. `archive` moves
   dated entries and cannot move undated ones, so an entry closed without a date is one no
   tool will ever file, and the Done threshold it then trips is unsatisfiable by any amount
@@ -558,14 +530,9 @@ On **2**, name the overrun in the result block and act on it now, in this sessio
   construction: that is where `goprofi-voronka` kept 318 thousand tokens that no other
   counter could see.
 
-**Never finish the save silently on exit 2.** The budgets used to be measured only by
-`/brain-lint`, hours or days later, by whoever happened to run it — so an overrun was
-attributed to no session in particular and fixed by nobody. Measured 2026-08-03:
-`_mac/mac-setup` grew 51→62 and 28→35 in a save at 22:03 and surfaced an hour later on
-another machine; and in one session this project's own `_PROJECT.md` crossed its budget
-four times through ordinary status edits, each time announced only by a hand-run lint.
-The numbers are the same numbers `/brain-lint` prints — one implementation, in
-`lib/brain.sh`, so the two can never disagree.
+**Never finish the save silently on exit 2.** An overrun found later by `/brain-lint` belongs
+to no session in particular and is fixed by nobody. The numbers are the same numbers
+`/brain-lint` prints — one implementation, in `lib/brain.sh`, so the two can never disagree.
 
 ## Step 5: Update architecture map (code / mixed projects only)
 
@@ -605,9 +572,7 @@ Update `## Последние изменения` — keep the last ~8-10 *entri
 entry is typically multi-line). This is a vault-wide pulse across all projects,
 not a replacement for any single project's own `_PROJECT.md` history — dropping
 an entry here loses nothing, the full account stays in that project's own
-`_PROJECT.md`/`sessions/*.md`. Raised from 3-5 (2026-06) to 8-10 (2026-07-21) once
-the vault grew past ~5 concurrently active projects and the old cap started
-turning over within a single working day.
+`_PROJECT.md`/`sessions/*.md`.
 
 ## Step 7: Check for cross-project connections
 
@@ -631,14 +596,9 @@ empty entry, a missing section and an exact duplicate, and verifies the entry co
 grew by exactly one. Exit 0 added · 1 refused (the reason is on stderr — read it, do
 not fall back to editing the file by hand).
 
-**Why a command and not "add an entry".** This step used to name the format and not
-the address, and appending is never an error, so sessions appended to the end of the
-file — where the end sat inside a heading dated 2026-07-29. Measured 2026-08-17 on the
-live vault: **89 August entries, three of them written that day, under a July heading
-announcing a different topic**, while the section a reader opens carried nothing newer
-than 08-16. The heading was wrong about its date, its size and its subject at once, and
-every save made it wronger. Nothing could see it: the file grew, the entry was there,
-`git diff` looked normal.
+**Why a command and not "add an entry".** Appending by hand puts the entry at the end of the
+file, under whatever old heading sits there, and nothing reports it: the file grew, the entry
+is there, `git diff` looks normal.
 
 There is deliberately **no size threshold and no rotation** for this file. Its entries
 are techniques ("a conditional deadline needs an observer in the code"), and a
@@ -686,15 +646,10 @@ The output is the Result block's raw material, and it is not optional prose:
   session is actually working in `second-brain-setup`: the full pass is that project's
   maintenance, and `/brain-lint` says why.
 
-**Why this replaced a template.** Measured 2026-08-16 in `goprofi-voronka`, twice in one
-session: a save ran **eight steps of twelve** and reported success. The four that
-vanished were exactly the ones leaving no visible trace — `brain-version` (0b),
-`local-conventions` (0c), the decision note (2b), the architecture map (5) — and the miss
-was caught by the user noticing the save felt fast, not by anything printed. The old
-Result block listed those lines but asked for no numbers, so it was filled from the
-memory of what the session *meant* to do. A count has to be counted: the shell reports
-the facts, this step judges them, and the split is the same one `archive` uses — the
-model picks the boundary, the shell moves the bytes.
+**Why measured and not recalled.** The steps most easily skipped are the ones that leave no
+visible trace — `brain-version` (0b), `local-conventions` (0c), the decision note (2b), the
+architecture map (5) — and a block filled from memory reports what the session *meant* to do.
+The shell reports the facts, this step judges them.
 
 ## Step 8b: Name anything in the tree that is not this save's
 

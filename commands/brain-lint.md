@@ -16,11 +16,8 @@ BRAIN="$HOME/.claude/skills/second-brain/lib/brain.sh"
 ```
 
 **The mechanical checks are code, in `lib/brain.sh`. This file decides what to do with
-what they find, and does not re-implement them.** They lived here as prose for four
-versions, which meant every session wrote them again from scratch and got its own set of
-false positives: measured 2026-08-04, one such re-implementation of the decision-reference
-check produced 11 findings, all 11 false. A step whose output differs by who ran it gives
-the delta below nothing to compare.
+what they find, and does not re-implement them.** A step whose output differs by who ran it
+gives the delta below nothing to compare.
 
 ## Step 0: Sync the vault before auditing it
 
