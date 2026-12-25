@@ -919,6 +919,14 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
   this introduces is stated in the step itself: do not stamp a map you did not read, because
   a fresh date on an unread map is worse than a stale one — the finding that would have
   caught it is now silent. Checked by preflight 42.
+  **What confirms a claim about code is the code standing still, not a reading.** Those two
+  sentences — owed on every save, forbidden unread — left a session that changed no code
+  nothing honest to do but skip: measured 2026-12-25 on transcripts of two machines, every
+  map left unstamped was that case. `map-check` compares the repository with the revision
+  recorded in the map, stamps when nothing moved, and names the map lines to compare when
+  something did. The revision is per repository, never a shared date: one map may serve
+  several, and a save in one must not confirm a commit in another. The repository comes as an
+  argument, for the reason above. Checked by preflight 71.
   [[decision-the-map-is-stamped-when-it-is-confirmed-because-a-claim-nobody-reread-is-not-fresher]]
 - **A step's trace has more than one shape, and asking for one of them is a false MISSING.**
   `save-report` asked whether a NEW session log appeared, so the second save inside one
@@ -935,6 +943,11 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
   means *confirmed accurate as of*, a date of today IS the confirmation however many saves
   the session has made. An ancient stamp still is not. Checked by preflight 42, both shapes
   and both directions, because in each case the whole risk is the second one.
+- **Whatever is new for the user gets a plain-language entry in `WORKFLOW.md`, in the same
+  commit** — a command, a changed step, a key that appears in their files: what it is, why,
+  and what they have to do (usually nothing). The changelog and the usage text are written for
+  whoever knows the package; the owner asked for this on 2026-12-25, having lost track of what
+  had been added. A term of the platform used there (hook, plugin, skill) is in its glossary.
 - Do not rename existing vault folders (breaks wikilinks in active vaults)
 - Do not reduce backward compatibility within a MAJOR version
 - Any guard function that shells out to an optional external CLI (e.g. `obsidian_available()`)

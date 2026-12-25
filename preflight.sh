@@ -4573,6 +4573,7 @@ run_form "obsidian-available <vault>"     bash "$LIBSH" obsidian-available "$cw"
 # still reaches run_form as a plain argument list and stays visible to the coverage
 # comparison below. Wrapping them in `sh -c` hides `$LIBSH` from that comparison, which
 # would restore the very blindness this is fixing.
+run_form "map-check <vault> <project> <repo>" bash "$LIBSH" map-check "$cw" proj "$SCRIPT_DIR"
 run_form "connections-add <file> <date>"  bash "$LIBSH" connections-add "$cw/00-system/connections.md" "$PF_ANCIENT" <<<"[[a]] -> b"
 run_form "rename dry-run"                 bash "$LIBSH" rename "$cw" proj/wiki/decision-x.md proj/wiki/decision-y.md
 run_form "lint-diff <baseline>"           bash "$LIBSH" lint-diff "$cw/baseline.txt" <<<"$(printf 'k:o\tdetail')"
@@ -6154,6 +6155,97 @@ if [ -n "$missing" ]; then
     fail "an awk assignment tests the array element it is creating — the answer depends on the awk" "$missing"
 else
     pass "no awk assignment tests the element it creates — the order of evaluation is left to no awk"
+fi
+
+# ─── 71. The map is confirmed by the code standing still, not by a reading nobody did ──
+# Step 5 owed a stamp on every save and forbade stamping an unread map. Measured 2026-12-25
+# on transcripts of two machines: every map left unstamped was a session that changed no code
+# and said so — an honest answer the report called MISSING. `map-check` asks git instead.
+# Both directions are the check: a map whose code stood still is stamped without a reading,
+# and a map whose code moved is NOT, whatever kind of move it was.
+missing=""
+mk=$(mktemp -d)
+mk_git() { git -C "$1" -c user.email=t@t -c user.name=t -c commit.gpgsign=false "${@:2}" >/dev/null 2>&1; }
+mk_map() { printf -- '---\nproject: p\nupdated: %s\n---\n# map\n\n| `src/a.sh` | entry |\n' "$PF_ANCIENT" > "$mk/v/p/architecture-map.md"; }
+mk_run() { mk_out=$(bash "$LIBSH" map-check "$mk/v" p "$@" 2>&1); mk_rc=$?; }
+mk_want() {   # <rc> <text expected in the output> <what is broken otherwise>
+    if [ "$mk_rc" -ne "$1" ]; then missing+="  $3 (exit $mk_rc, want $1)"$'\n'
+    elif ! grep -qFe "$2" <<<"$mk_out"; then missing+="  $3 (no '$2' in the output)"$'\n'; fi
+}
+mkdir -p "$mk/v/p" "$mk/r/src" "$mk/r2"
+printf -- '---\nproject: p\ntype: code\n---\n' > "$mk/v/p/_PROJECT.md"
+mk_map
+printf 'a\n' > "$mk/r/src/a.sh"; printf 'b\n' > "$mk/r/src/b.sh"; printf 'r\n' > "$mk/r/README.md"
+printf 'z\n' > "$mk/r2/z.sh"
+if git -C "$mk/r" init -q 2>/dev/null && git -C "$mk/r2" init -q 2>/dev/null && git -C "$mk/v" init -q 2>/dev/null; then
+    git -C "$mk/r" remote add origin git@example.invalid:o/code.git
+    mk_git "$mk/r" add -A; mk_git "$mk/r" commit -qm one; mk_git "$mk/r2" add -A; mk_git "$mk/r2" commit -qm one
+    mk_one=$(git -C "$mk/r" rev-parse HEAD)
+    mk_before=$(cat "$mk/v/p/architecture-map.md")
+    mk_run "$mk/r"
+    mk_want 2 'no revision recorded for code' "a map nobody checked against this repository was accepted"
+    [ "$(cat "$mk/v/p/architecture-map.md")" = "$mk_before" ] || missing+="  a refusal to confirm still wrote into the map"$'\n'
+    mk_run "$mk/r" --confirm
+    mk_want 0 'confirmed at' "--confirm does not record"
+    grep -qxFe "checked-code: $mk_one" "$mk/v/p/architecture-map.md" ||
+        missing+="  the revision is not recorded under the name of the remote"$'\n'
+    # The code stood still, or only prose the map does not name moved: stamped, unread.
+    printf 'more\n' >> "$mk/r/README.md"; mk_git "$mk/r" commit -qam docs
+    bash "$LIBSH" stamp-field "$mk/v/p/architecture-map.md" updated "$PF_ANCIENT" >/dev/null 2>&1
+    mk_run "$mk/r"
+    mk_want 0 'no code changed in code' "a map whose code did not change still has to be read"
+    grep -qxFe "updated: $(date +%Y-%m-%d)" "$mk/v/p/architecture-map.md" || missing+="  a confirmed map is not stamped"$'\n'
+    # The code moved: named in the map, not named, and new and uncommitted.
+    mk_before=$(cat "$mk/v/p/architecture-map.md")
+    printf 'x\n' >> "$mk/r/src/a.sh"; mk_git "$mk/r" commit -qam named
+    mk_run "$mk/r"
+    mk_want 2 'M  src/a.sh  map line 8' "a change in a file the map names does not point at its line"
+    [ "$(cat "$mk/v/p/architecture-map.md")" = "$mk_before" ] || missing+="  a map whose code moved was stamped"$'\n'
+    mk_run "$mk/r" --confirm
+    printf 'x\n' >> "$mk/r/src/b.sh"; mk_git "$mk/r" commit -qam quiet
+    mk_run "$mk/r"
+    mk_want 2 'and 1 modified file(s) the map does not name' "a change in a file the map omits reads as no change"
+    mk_run "$mk/r" --confirm
+    mk_new=$(git -C "$mk/r" rev-parse HEAD)
+    printf 'n\n' > "$mk/r/-new one.sh"
+    mk_run "$mk/r"
+    mk_want 2 'A  -new one.sh  (not in the map)' "an uncommitted new file is not seen"
+    rm -f "$mk/r/-new one.sh"
+    # One map, two repositories: confirming one says nothing about the other.
+    mk_run "$mk/r2" --confirm
+    printf 'y\n' >> "$mk/r/src/a.sh"; mk_git "$mk/r" commit -qam later
+    mk_run "$mk/r2"; mk_want 0 'no code changed in r2' "the second repository of a project is not compared by its own key"
+    mk_run "$mk/r";  mk_want 2 'src/a.sh' "a stamp made in one repository confirmed a commit in another"
+    # A checkout behind the checked revision neither fails nor drags the record back.
+    git -C "$mk/r" checkout -q --detach "$mk_one" 2>/dev/null
+    mk_run "$mk/r"
+    mk_want 0 'no code changed' "a checkout behind the checked revision is asked to re-read the map"
+    grep -qxFe "checked-code: $mk_new" "$mk/v/p/architecture-map.md" || missing+="  an older checkout moved the recorded revision back"$'\n'
+    bash "$LIBSH" stamp-field "$mk/v/p/architecture-map.md" checked-code 0123456789012345678901234567890123456789 >/dev/null 2>&1
+    mk_run "$mk/r"; mk_want 2 'this checkout does not have' "an unknown revision reads as a confirmed map"
+    # First run on a map that has a date and no revision: the last commit before that day.
+    mk_map
+    printf 'old\n' > "$mk/r2/z.sh"
+    GIT_COMMITTER_DATE="2001-01-01T12:00:00" git -C "$mk/r2" -c user.email=t@t -c user.name=t -c commit.gpgsign=false \
+        commit -qam old --amend --reset-author >/dev/null 2>&1
+    mk_run "$mk/r2"; mk_want 0 'no code changed in r2' "a dated map without a revision is not compared from its date"
+    # Refusals: the vault itself, no repository, no map.
+    mk_run "$mk/v";  [ "$mk_rc" -eq 1 ] || missing+="  a vault given in place of the code was not refused (exit $mk_rc)"$'\n'
+    mkdir -p "$mk/plain"
+    mk_out=$(GIT_CEILING_DIRECTORIES="$mk" bash "$LIBSH" map-check "$mk/v" p "$mk/plain" 2>&1); mk_rc=$?
+    mk_want 1 'not a git repository' "a folder without git was compared"
+    rm -f "$mk/v/p/architecture-map.md"
+    mk_run "$mk/r";  mk_want 1 'no architecture map' "a missing map was accepted"
+else
+    gap "map-check (check 71) — git could not init a fixture here"
+fi
+rm -rf "$mk"
+grep -qE '^bash "\$BRAIN" map-check "\$VAULT" "\$PROJECT" "\$PWD"$' "$SCRIPT_DIR/commands/brain-save.md" ||
+    missing+="  /brain-save never runs map-check — the command would exist and the step stay contradictory"$'\n'
+if [ -n "$missing" ]; then
+    fail "the architecture map is confirmed without evidence, or owed a reading that proves nothing" "$missing"
+else
+    pass "map-check stamps a map whose code stood still and refuses one whose code moved, per repository"
 fi
 
 echo -e "${BLUE}[2/3] Scripts${NC}"

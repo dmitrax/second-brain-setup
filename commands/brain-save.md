@@ -517,22 +517,31 @@ to no session in particular and is fixed by nobody. The numbers are the same num
 
 ## Step 5: Update architecture map (code / mixed projects only)
 
-Skip this step entirely for content and config projects. For a code or mixed project it is
-UNCONDITIONAL, and only the writing half is conditional.
+Skip this step entirely for content and config projects. For a code or mixed project run it
+on every save:
 
-If the codebase structure changed in this session (new routes, modules, components, data
-sources, integrations, moved files): rewrite `$VAULT/$PROJECT/architecture-map.md` in place
-— update the affected rows or sections. Do not append. If `architecture-map.md` does not
-exist yet, create it using the project's current structure.
+```bash
+bash "$BRAIN" map-check "$VAULT" "$PROJECT" "$PWD"
+```
 
-**Then stamp `updated:` to today either way — after a rewrite, and after reading the map and
-finding it still correct.** On this file `updated:` means *confirmed accurate as of*, not
-*changed on*: a map is a claim about the code, and a claim nobody re-read is not fresher for
-having been left alone. `/brain-lint` reports `map-stale` as soon as the newest session log
-is younger than the map, so a correct map left unstamped becomes a finding.
+It compares the code with the revision the map was last checked against, and answers whether
+there is anything to read:
 
-If you did not read the map, do not stamp it. An unread map with a fresh date is worse than
-a stale one, because the finding that would have caught it is now silent.
+- **0** → no code changed since. The map is stamped and the step is done; do not open the map.
+- **2** → it lists the changed files, each with the map lines that name it, and stamps nothing.
+  Read those lines, not the whole map. Rewrite in place what moved — new routes, modules,
+  components, data sources, integrations, moved files; do not append. Then run the same
+  command with `--confirm`, which stamps the map and records the revision.
+- **1** → nothing to compare: no git here, or no map yet. The reason is on stderr. No map:
+  create it from the project's current structure. No git: read the map whole, correct it, and
+  stamp it with `stamp-field`.
+
+A project with several repositories under one map is checked per repository: run it for each
+one this session changed.
+
+On this file `updated:` means *confirmed accurate as of*, not *changed on*. `--confirm` is your
+word that the listed lines were compared: if you did not read them, do not stamp it — a fresh
+date on a map nobody compared silences the finding that would have caught it.
 
 ## Step 6: Update index.md
 

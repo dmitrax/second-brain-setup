@@ -84,6 +84,16 @@ usage: brain.sh <command> [args]
                                and sources, not knowledge. Nothing found is a none: line
                                on stdout, never empty output.
                                exit 0 found · 2 none · 1 could not search.
+  map-check <vault> <project> <repo-dir> [--confirm]
+                               is the architecture map still true of the code? Compares
+                               the repository with the revision the map was last checked
+                               against (key `checked-<repo>` in the map; on the first
+                               run, the last commit before its updated: day). No code
+                               changed: stamps the map, nothing to read. Code changed:
+                               lists the changed files with the map lines naming them
+                               and stamps nothing. --confirm records that those rows
+                               were compared: updated: today, revision HEAD.
+                               exit 0 stamped · 2 rows to compare · 1 cannot compare.
   connections-add <connections.md> <YYYY-MM-DD>
                                read one cross-project entry from stdin and insert it at
                                the TOP of the knowledge-transfers section. The address is
@@ -3090,7 +3100,7 @@ save_report() {
                 # every session that touched no structure and the only way to clear it was
                 # the stamp the step forbade. An ANSWER here would leave the new obligation
                 # as prose, which is how this project shipped the same class three times.
-                verdict MISSING "architecture map" "unchanged (type: $ptype) — Step 5 stamps updated: on a map it CONFIRMED, not only on one it rewrote"
+                verdict MISSING "architecture map" "unchanged (type: $ptype) — Step 5 stamps updated: on a map it CONFIRMED, not only on one it rewrote; run map-check, it reads the code, not the map"
             fi ;;
         "") verdict ANSWER "architecture map" "_PROJECT.md declares no type: — say whether the map applies" ;;
         *)  _sr_line "n/a" "architecture map" "type: $ptype — Step 5 does not apply" ;;
@@ -3460,6 +3470,125 @@ notes_for() {
         printf '%s\t%s\n' "$(_standing "$(basename "$f" .md)" "$s" "$sb" "$cb")" "$f"
     done
     return 0
+}
+
+# ── map-check ────────────────────────────────────────────────────────────────
+# Step 5 of /brain-save owed a stamp on every save and forbade stamping an unread map, so a
+# session that changed no code had two ways to comply: read up to 77 KB to learn nothing, or
+# report the step as skipped. Measured 2026-12-25 on transcripts of two machines: every map
+# the saves left unstamped was exactly this — "the code did not change, I did not read it".
+#
+# What confirms a map is not the reading, it is that the code it describes did not move, and
+# git knows that. So the map records the revision it was last checked against, one key per
+# repository (`checked-<repo>`): a project may keep several repositories under one map, and a
+# date shared by them would let a save in one confirm a commit nobody looked at in another.
+map_check() {
+    vault="${1:-}"; mc_p="${2:-}"; mc_dir="${3:-}"; mc_ok="${4:-}"
+    [ -d "$vault" ] || { echo "map-check: no vault at '${vault:-}'" >&2; return 1; }
+    [ -n "$mc_p" ] && [ -f "$vault/$mc_p/_PROJECT.md" ] ||
+        { echo "map-check: no project '${mc_p:-}' in $vault" >&2; return 1; }
+    mc_map="$vault/$mc_p/architecture-map.md"
+    [ -f "$mc_map" ] || { echo "map-check: no architecture map at $mc_map — nothing to check, write it first" >&2; return 1; }
+    mc_top=$(git -C "${mc_dir:-.}" rev-parse --show-toplevel 2>/dev/null)
+    mc_head=$(git -C "${mc_dir:-.}" rev-parse --verify -q HEAD 2>/dev/null)
+    if [ -z "$mc_top" ] || [ -z "$mc_head" ]; then
+        echo "map-check: '${mc_dir:-.}' is not a git repository with a commit — nothing to compare; read the map whole, then stamp-field it" >&2
+        return 1
+    fi
+    if [ "$mc_top" = "$(git -C "$vault" rev-parse --show-toplevel 2>/dev/null)" ]; then
+        echo "map-check: '$mc_dir' is the vault, not the project's code — give the repository" >&2
+        return 1
+    fi
+    # The name comes from the remote, so two machines with different folders share one key.
+    mc_repo=$(git -C "$mc_top" remote get-url origin 2>/dev/null)
+    [ -n "$mc_repo" ] || mc_repo="$mc_top"
+    mc_repo=$(basename "$mc_repo" .git | LC_ALL=C tr -c 'A-Za-z0-9_\n-' '-')
+    mc_key="checked-$mc_repo"
+    mc_rev=$(_lc_fm "$mc_map" "$mc_key")
+    mc_new="$mc_head"
+    if [ -n "$mc_rev" ]; then
+        if ! git -C "$mc_top" cat-file -e "$mc_rev^{commit}" 2>/dev/null; then
+            mc_base=""
+            mc_why="the map was checked against $mc_rev, which this checkout does not have: pull, or the history was rewritten"
+        elif [ "$mc_rev" != "$mc_head" ] && git -C "$mc_top" merge-base --is-ancestor "$mc_head" "$mc_rev" 2>/dev/null; then
+            # This checkout is BEHIND the checked revision: only its own edits can be news,
+            # and the newer record must not be replaced by an older one.
+            mc_base="$mc_head"; mc_new="$mc_rev"
+        else
+            mc_base="$mc_rev"
+        fi
+    else
+        # First run: the last commit before the day the map was stamped. The day itself is
+        # included on purpose — a commit made after the stamp would otherwise be lost.
+        mc_u=$(_lc_fm "$mc_map" updated)
+        mc_base=""
+        case "$mc_u" in
+            [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9])
+                mc_base=$(git -C "$mc_top" rev-list -1 --before="$mc_u 00:00:00" HEAD 2>/dev/null) ;;
+        esac
+        mc_why="no revision recorded for $mc_repo, and no commit older than the map (updated: ${mc_u:-absent})"
+    fi
+
+    if [ "$mc_ok" = "--confirm" ]; then
+        _mc_stamp || return 1
+        echo "map-check: confirmed at $(printf '%.12s' "$mc_new") — recorded on your word that the rows were compared"
+        return 0
+    fi
+    if [ -z "$mc_base" ]; then
+        echo "map-check: LOOK — $mc_why"
+        echo "  read the map whole, correct it, then run this again with --confirm"
+        return 2
+    fi
+
+    # Committed since the base, plus whatever is in the tree now. One line per path.
+    mc_diff=$(git -C "$mc_top" -c core.quotePath=false diff --name-status --no-renames "$mc_base" "$mc_head" 2>/dev/null) ||
+        { echo "map-check: git could not compare $mc_base with HEAD — nothing was measured" >&2; return 1; }
+    mc_list=$({ printf '%s\n' "$mc_diff"
+                _git_changes "$mc_top" | LC_ALL=C awk '{
+                    c = substr($0, 1, 2); s = "M"
+                    if (c ~ /[?A]/) s = "A"; else if (c ~ /D/) s = "D"
+                    print s "\t" substr($0, 4) }'
+              } | LC_ALL=C awk -F '\t' 'NF > 1 && !seen[$2]++')
+    mc_out=""
+    if [ -n "$mc_list" ]; then
+        # Prose counts only when the map names it. Code always counts: listed when it was
+        # added, deleted or is named in the map, otherwise counted.
+        mc_out=$(printf '%s\n' "$mc_list" | LC_ALL=C awk -F '\t' '
+            FNR == NR { n++; st[n] = $1; p[n] = $2; b[n] = $2; sub(/.*\//, "", b[n]); next }
+            { for (i = 1; i <= n; i++)
+                  if (index($0, p[i])) { if (cf[i]++ < 5) full[i] = full[i] " " FNR }
+                  else if (index($0, b[i])) { if (cb[i]++ < 5) base[i] = base[i] " " FNR } }
+            END {
+                for (i = 1; i <= n; i++) {
+                    prose = (b[i] ~ /\.(md|txt)$/ || b[i] ~ /^(LICENSE|\.gitignore)$/)
+                    if (prose && !cf[i]) { docs++; continue }
+                    at = cf[i] ? full[i] : base[i]
+                    if (st[i] == "M" && at == "") { quiet++; continue }
+                    rows++
+                    if (rows <= 40) print "  " st[i] "  " p[i] (at == "" ? "  (not in the map)" : "  map line" at)
+                }
+                if (rows > 40) print "  … and " (rows - 40) " more: this is a rewrite, read the map whole"
+                print "@ " rows + 0 " " quiet + 0 " " docs + 0
+            }' - "$mc_map")
+        case "$mc_out" in *"@ "*) : ;; *) echo "map-check: the comparison did not run — nothing was measured" >&2; return 1 ;; esac
+    fi
+    mc_sum=$(printf '%s\n' "$mc_out" | sed -n 's/^@ //p')
+    mc_rows=$(printf '%s' "$mc_sum" | cut -d' ' -f1); mc_quiet=$(printf '%s' "$mc_sum" | cut -d' ' -f2)
+    mc_docs=$(printf '%s' "$mc_sum" | cut -d' ' -f3)
+    if [ "${mc_rows:-0}" -eq 0 ] && [ "${mc_quiet:-0}" -eq 0 ]; then
+        _mc_stamp || return 1
+        echo "map-check: ok — no code changed in $mc_repo since $(printf '%.12s' "$mc_base") (${mc_docs:-0} prose file(s) the map does not name); stamped"
+        return 0
+    fi
+    echo "map-check: LOOK — code changed in $mc_repo since $(printf '%.12s' "$mc_base"), the map is not stamped"
+    printf '%s\n' "$mc_out" | grep -v '^@ '
+    [ "$mc_quiet" -gt 0 ] && echo "  and $mc_quiet modified file(s) the map does not name"
+    echo "  compare these rows only, rewrite what moved, then run this again with --confirm"
+    return 2
+}
+_mc_stamp() {
+    stamp_field "$mc_map" updated "$(date +%Y-%m-%d)" >/dev/null &&
+        stamp_field "$mc_map" "$mc_key" "$mc_new" >/dev/null
 }
 
 # ── connections-add ──────────────────────────────────────────────────────────
@@ -4370,6 +4499,16 @@ case "${1:-}" in
     backfill-dates)     shift; backfill_dates "${1:-}" "${2:-}" ;;
     lint-collect)       shift; lint_collect "$@" ;;
     connections-add)    shift; connections_add "${1:-}" "${2:-}" ;;
+    map-check)          shift; mc_a1="${1:-}"; mc_a2="${2:-}"; mc_a3="${3:-}"; mc_a4=""
+                        shift 2>/dev/null || true; shift 2>/dev/null || true; shift 2>/dev/null || true
+                        while [ $# -gt 0 ]; do
+                            case "$1" in
+                                --confirm) mc_a4="--confirm" ;;
+                                *) echo "map-check: unknown option '$1'" >&2; exit 64 ;;
+                            esac
+                            shift
+                        done
+                        map_check "$mc_a1" "$mc_a2" "$mc_a3" "$mc_a4" ;;
     catalog)            shift; cat_v="${1:-}"; cat_p=""
                         shift 2>/dev/null || true
                         while [ $# -gt 0 ]; do
