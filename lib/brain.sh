@@ -212,7 +212,13 @@ usage: brain.sh <command> [args]
                                points at the old name after the write.
   rename <vault> <old-rel-path> <new-rel-path> [--apply]
                                rename a wiki note and repoint every link form to it —
-                               bare, path-qualified, aliased, #heading, ^block, ![[embed]].
+                               bare, path-qualified, aliased, #heading, ^block, ![[embed]]
+                               — and its name written as text in the first frontmatter
+                               block (`superseded-by:`, `sources:`, any key but a label
+                               such as `tags`). A note of the same name in another project
+                               keeps its links; a mention that cannot be told apart is
+                               listed, not guessed. A full path follows the note into a
+                               new folder.
                                The Obsidian CLI is never used for this: it wrote settings
                                into the vault and let the GUI splice links into unrelated
                                sentences from a stale cache. Refuses a basename already
@@ -1224,7 +1230,7 @@ rename_note() {
     # are repointed, again reporting success. Passing the values through `ENVIRON[]`
     # instead would handle it, but a backslash in a note name is not a case worth
     # supporting — refusing states that, and a refusal is loud.
-    case "$old_base$new_base" in
+    case "$old_rel$new_rel" in
         *\\*) echo "rename: a backslash in a note name is not supported (awk -v would reinterpret it); rename the file by hand" >&2; return 1 ;;
     esac
 
@@ -1242,8 +1248,8 @@ rename_note() {
         return 1; }
 
     rn_tmp=$(mktemp -d) || return 1
-    _rn_sweep "$vault" base "$old_base" "$new_base" "$rn_tmp" || { rm -rf "$rn_tmp"; return 1; }
-    links=$rn_links; touched=$rn_touched; quoted=$rn_quoted
+    _rn_sweep "$vault" base "$old_base" "$new_base" "$rn_tmp" "$old_rel" "$new_rel" || { rm -rf "$rn_tmp"; return 1; }
+    links=$rn_links; touched=$rn_touched; quoted=$rn_quoted; names=$rn_paths
     # Writes happen here and only here, after every file has been read and counted, so a
     # refusal anywhere in the sweep leaves the vault exactly as it was.
     if [ "$apply" = "--apply" ] && [ -f "$rn_tmp/srcs" ]; then
@@ -1253,6 +1259,7 @@ rename_note() {
             cat "$rn_tmp/w.$i" > "$s"
         done < "$rn_tmp/srcs"
     fi
+    rn_open=""; [ -s "$rn_tmp/left" ] && rn_open=$(cat "$rn_tmp/left")
     rm -rf "$rn_tmp"
 
     if [ "$apply" = "--apply" ]; then
@@ -1261,11 +1268,16 @@ rename_note() {
         else
             mv "$vault/$old_rel" "$vault/$new_rel"
         fi
-        printf 'rename: %s -> %s, %s link(s) repointed in %s file(s), %s quoted mention(s) left as written\n' \
-            "$old_rel" "$new_rel" "$links" "$touched" "$quoted"
+        printf 'rename: %s -> %s, %s link(s) and %s frontmatter mention(s) repointed in %s file(s), %s quoted mention(s) left as written\n' \
+            "$old_rel" "$new_rel" "$links" "$names" "$touched" "$quoted"
     else
-        printf 'rename: dry run — would move %s -> %s and repoint %s link(s) in %s file(s); %s quoted mention(s) stay as written (pass --apply)\n' \
-            "$old_rel" "$new_rel" "$links" "$touched" "$quoted"
+        printf 'rename: dry run — would move %s -> %s and repoint %s link(s) and %s frontmatter mention(s) in %s file(s); %s quoted mention(s) stay as written (pass --apply)\n' \
+            "$old_rel" "$new_rel" "$links" "$names" "$touched" "$quoted"
+    fi
+    if [ -n "$rn_open" ]; then
+        printf '%s mention(s) of %s could not be told apart — left as written, decide each by hand:\n' \
+            "$(grep -c . <<<"$rn_open")" "$old_base"
+        sed -n '1,20p' <<<"$rn_open" | sed 's/^/  /'
     fi
 }
 
@@ -1279,8 +1291,15 @@ rename_note() {
 #
 # ENTF names a file listing the entries of the project folder, one per line; empty for
 # `rename`. It is what tells a path from a name that merely reads the same (see fixpaths).
+# For `rename` the sweep sets three globals per file: rn_op, the path of the note without
+# `.md`; rn_np, its new path when the folder changes too (else empty); rn_text, whether the
+# frontmatter text may be edited; rn_dup, whether another note carries the same basename;
+# rn_in, where the file lives — `same` project, one that has its `own` note of that name, or
+# `other`.
 _rn_awk() {   # <mode> <old> <new> <counts file> <source> [<entries file>]
-    LC_ALL=C awk -v MODE="$1" -v OLD="$2" -v NEW="$3" -v CNT="$4" -v ENTF="${6:-}" '
+    LC_ALL=C awk -v MODE="$1" -v OLD="$2" -v NEW="$3" -v CNT="$4" -v ENTF="${6:-}" \
+        -v OP="${rn_op:-}" -v NP="${rn_np:-}" -v TXT="${rn_text:-0}" \
+        -v DUP="${rn_dup:-0}" -v IN="${rn_in:-same}" '
             function firstsep(s,   a, b, c, m) {
                 a = index(s, "|"); b = index(s, "#"); c = index(s, "^"); m = 0
                 if (a > 0) m = a
@@ -1303,8 +1322,16 @@ _rn_awk() {   # <mode> <old> <new> <counts file> <source> [<entries file>]
                     ext = ".md"; base = substr(base, 1, length(base) - 3)
                 }
                 if (base != OLD) return inner
+                # A unique basename needs no more than this. Where another note shares it, the
+                # path decides: `[[b/wiki/note]]` is not `a/wiki/note`, and rewriting it broke a
+                # link that was correct (found 2026-12-25, with 17 such names in a live vault).
+                if (DUP + 0) {
+                    p = whose(pre OLD)
+                    if (p == "ambiguous") left[++nleft] = "[[" inner "]]"
+                    if (p != "ours") return inner
+                }
                 hits++
-                return pre NEW ext rest
+                return renamed(pre) ext rest
             }
             # A project rename moves a FOLDER: a target is repointed when its first path
             # component (after any ./ or ../) is the project, never when a name merely
@@ -1341,6 +1368,60 @@ _rn_awk() {   # <mode> <old> <new> <counts file> <source> [<entries file>]
                 if (inner != OLD) return 0
                 fmline = pre q NEW q tail cr
                 return 1
+            }
+            # The new name behind the old prefix. When the note changes folder as well, a path
+            # that named it is written anew from the vault root: keeping the old folder in front
+            # of the new name pointed every such link at nothing.
+            function renamed(w) { return (NP != "" && w != "" && whose(w OLD) == "ours") ? NP : w NEW }
+            # Which note does this path name — `ours`, `theirs`, or `ambiguous`? Leading ./ and
+            # ../ carry no name. The full path is ours; a tail of it (`wiki/note`, `note`) is
+            # ours unless another note shares the basename and the file sits elsewhere.
+            function whose(p) {
+                while (1) {
+                    if (substr(p, 1, 3) == "../")     p = substr(p, 4)
+                    else if (substr(p, 1, 2) == "./") p = substr(p, 3)
+                    else break
+                }
+                if (p == OP) return "ours"
+                if (length(p) >= length(OP) ||
+                    substr(OP, length(OP) - length(p)) != "/" p) return "theirs"
+                if (!(DUP + 0) || IN == "same") return "ours"
+                return (IN == "own") ? "theirs" : "ambiguous"
+            }
+            # The note named as plain text in the FIRST frontmatter block: `superseded-by:
+            # note.md`, `sources: ["p/wiki/note.md"]`. No link form covers it, so a rename left
+            # it dead and said nothing (found 2026-12-25; 480 such mentions in a live vault).
+            # With `.md` or a path it is a pointer wherever it stands. The bare name is one only
+            # as a whole value or list element, and never under a key that holds labels: a tag
+            # may spell a note name without meaning the note. What is left is listed.
+            function fixnames(s,   out, i, j, L, a, ext, pre, w, l, r) {
+                if (match(s, /^[A-Za-z_-]+:/)) fkey = substr(s, 1, RLENGTH - 1)
+                out = ""; L = length(OLD)
+                while ((i = index(s, OLD)) > 0) {
+                    pre = out substr(s, 1, i - 1); a = substr(s, i + L); ext = ""
+                    if (substr(a, 1, 3) == ".md") { ext = ".md"; a = substr(a, 4) }
+                    j = length(pre)
+                    while (j > 0 && substr(pre, j, 1) ~ /[A-Za-z0-9_.~\/-]/) j--
+                    w = substr(pre, j + 1)
+                    if (a ~ /^[A-Za-z0-9_\/-]/ || a ~ /^[.][A-Za-z0-9]/ ||
+                        (w != "" && substr(w, length(w)) != "/") ||
+                        (j > 1 && substr(pre, j - 1, 2) == "[[" && index(a, "]]") > 0)) {
+                        out = pre OLD ext; s = a; continue
+                    }
+                    r = whose(w OLD)
+                    if (r == "ours" && w == "" && ext == "") {
+                        if (fkey ~ /^(tags|aliases|name|title|project|type)$/) r = "theirs"
+                        else {
+                            l = substr(pre, 1, j); sub(/["\047]?$/, "", l); sub(/[ \t]+$/, "", l)
+                            if (!(l ~ /^[A-Za-z_-]+:$/ || l ~ /[[,]$/ || l ~ /^[ \t]*-$/) ||
+                                a !~ /^["\047]?[ \t\r]*([],]|$)/) r = "ambiguous"
+                        }
+                    }
+                    if (r == "ours") { paths++; out = substr(pre, 1, j) renamed(w) ext }
+                    else { if (r == "ambiguous") left[++nleft] = w OLD ext; out = pre OLD ext }
+                    s = a
+                }
+                return out s
             }
             # `s` starts right after "OLD/": is the next component something the project
             # folder really holds? A `.md` entry also answers without its extension.
@@ -1396,10 +1477,11 @@ _rn_awk() {   # <mode> <old> <new> <counts file> <source> [<entries file>]
                         ENT[++nent] = substr(e, 1, length(e) - 3)
                 }
             }
-            MODE == "prefix" && FNR == 1 && $0 ~ /^---[ \t\r]*$/ { infm = 1; print; next }
+            FNR == 1 && $0 ~ /^---[ \t\r]*$/ { infm = 1; print; next }
             infm && $0 ~ /^---[ \t\r]*$/ { infm = 0; print; next }
-            infm && isfmproject($0) { fields++; print fmline; next }
-            infm { $0 = fixpaths($0) }
+            infm && MODE == "prefix" && isfmproject($0) { fields++; print fmline; next }
+            infm && MODE == "prefix" { $0 = fixpaths($0) }
+            infm && MODE == "base" && TXT + 0 { $0 = fixnames($0) }
             /^[[:space:]]*```/ { fence = !fence; countquoted($0); print; next }
             fence              { countquoted($0); print; next }
             !NF                { incode = 0; print; next }
@@ -1442,11 +1524,26 @@ _rn_awk() {   # <mode> <old> <new> <counts file> <source> [<entries file>]
 # rn_paths / rn_raw; the staged copies in <tmp>/w.N, their targets listed in <tmp>/srcs, the
 # frontmatter mentions that are no path of the project in <tmp>/left. Returns 1 on
 # any failure; the caller owns <tmp> and removes it.
-_rn_sweep() {
+_rn_project() {   # <path in the vault> : its project, two segments under _arch/ and _mac/
+    case "$1" in
+        _*/*/*) l="${1#*/}"; printf '%s\n' "${1%%/*}/${l%%/*}" ;;
+        */*)    printf '%s\n' "${1%%/*}" ;;
+        *)      printf '%s\n' . ;;
+    esac
+}
+
+_rn_sweep() {   # <vault> base|prefix <old> <new> <tmp> [<old path> <new path>, for base]
     vault="$1"; mode="$2"; old="$3"; new="$4"; rn_tmp="$5"
     case "$mode" in base) who=rename ;; *) who=rename-project ;; esac
     rn_touched=0; rn_links=0; rn_quoted=0; rn_alias=0; rn_fields=0; rn_raw=0; rn_paths=0
-    rn_ent=""
+    rn_ent=""; rn_op=""; rn_np=""; rn_text=0; rn_dup=0; rn_in=same; rn_twins=""
+    if [ "$mode" = base ]; then
+        rn_op="${6%.md}"; rn_home=$(_rn_project "$6")
+        [ "$(dirname "$6")" = "$(dirname "$7")" ] || rn_np="${7%.md}"
+        rn_twins=$(cd "$vault" && find . -name "$old.md" -not -path './.git/*' | sed 's|^\./||' |
+            while IFS= read -r l; do [ "$l" = "$6" ] || _rn_project "$l"; done)
+        [ -n "$rn_twins" ] && rn_dup=1
+    fi
     if [ "$mode" = prefix ]; then
         # The folder is still under the old name before the move and under the new one in the
         # after-write sweep. An empty list would read every path as "not ours" — a refusal.
@@ -1478,6 +1575,14 @@ _rn_sweep() {
         # as gnu-grep-returns-zero-matches-on-invalid-utf8, from the BSD side; every grep in
         # this file that searches vault TEXT carries the pin.
         LC_ALL=C grep -qF -e "$old" "$src" 2>/dev/null || continue
+        if [ "$mode" = base ]; then
+            # The text of a raw/ file is not this command's to edit; its links it has always swept.
+            rn_text=1; rn_in=other
+            case "/$f" in */raw/*) rn_text=0 ;; esac
+            rn_here=$(_rn_project "$f")
+            if [ "$rn_here" = "$rn_home" ]; then rn_in=same
+            elif grep -qxF -e "$rn_here" <<<"$rn_twins"; then rn_in=own; fi
+        fi
         # The count travels on its OWN channel and never on stderr, which is where awk
         # writes its own diagnostics. Measured 2026-09-15: gawk's "Invalid multibyte data"
         # warning on a note with invalid UTF-8 landed in `$(( quoted + q ))`, the sweep died

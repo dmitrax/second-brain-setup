@@ -110,12 +110,13 @@ bash "$HOME/.claude/skills/second-brain/lib/brain.sh" rename "$VAULT" \
 
 It moves the file (with `git mv` where the vault is a repo) and repoints every
 `[[wikilink]]` to it — bare, path-qualified, aliased, `#heading`, `^block` and `![[embed]]`
-alike. It refuses, with exit 1 and nothing written, when the source is missing, the target
+alike, and its name written as text in the first frontmatter block (`superseded-by:`,
+`sources:`, any key but a label such as `tags`). It refuses, with exit 1 and nothing written, when the source is missing, the target
 path is taken, the path escapes the vault, the basename does not change, or **the new
 basename already exists anywhere in the vault** — that last one would make every bare link
 to it ambiguous the moment the file lands.
 
-Two lines it draws, both of which you must not "improve" by hand:
+Three lines it draws, none of which you should "improve" by hand:
 
 - **A pointer is updated, a quotation is not.** `[[name]]` in a session log points at a
   note that still exists under a new name, so repointing keeps the old sentence true.
@@ -124,6 +125,8 @@ Two lines it draws, both of which you must not "improve" by hand:
   mentions it left alone, so "not repointed" is never silent.
 - **The last path component must match in full.** A substring replace renames `note`
   inside `note-two`; this compares components.
+- **A namesake keeps its links.** Where another project holds a note of the same basename, the
+  path decides, and a mention that could mean either is listed and left: decide each by hand.
 
 **Rename a whole project — `brain.sh rename-project`, only when the owner asks for it.**
 

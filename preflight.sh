@@ -2964,6 +2964,37 @@ bash "$LIBSH" rename "$rf" proj/wiki/absent.md proj/wiki/x.md --apply >/dev/null
 bash "$LIBSH" rename "$rf" ../outside.md proj/wiki/x.md >/dev/null 2>&1 &&
     missing+="rename accepted a path escaping the vault"$'\n'
 rm -rf "$rf"
+# The note named as plain text in the frontmatter, a namesake in another project, and a move
+# to another folder. Found 2026-12-25 on a live vault: the text stayed on the old name (480
+# such mentions), a link to the NAMESAKE was rewritten into nothing (17 such names), and a
+# full path kept the old folder in front of the new name. `a` holds the note, `b` its own
+# note of the same name, `c` neither — which is where a bare name cannot be told apart.
+rq=$(mktemp -d); mkdir -p "$rq/a/wiki" "$rq/a/raw" "$rq/b/wiki" "$rq/c/wiki"
+printf 'x\n' > "$rq/a/wiki/old-note.md"; printf 'y\n' > "$rq/b/wiki/old-note.md"
+{ printf -- '---\ntags: [old-note, x]\nsuperseded-by: old-note.md\nsupersedes: old-note\ncorrected-by:\n  - "old-note.md"\n  - old-note-two.md\n'
+  printf -- 'sources: ["a/wiki/old-note.md", "see old-note there", "~/code/old-note.md", "b/wiki/old-note.md"]\n---\nbody old-note.md [[old-note]]\n'
+} > "$rq/a/wiki/ref.md"
+printf -- '---\nsupersedes: old-note.md\n---\n[[old-note]] [[a/wiki/old-note|l]] [[b/wiki/old-note]]\n' > "$rq/b/wiki/n.md"
+cp "$rq/b/wiki/n.md" "$rq/c/wiki/n.md"
+printf -- '---\nsources: ["a/wiki/old-note.md"]\n---\n[[a/wiki/old-note]]\n' > "$rq/a/raw/r.md"
+rq_out=$(bash "$LIBSH" rename "$rq" a/wiki/old-note.md c/wiki/new-name.md --apply 2>&1) ||
+    missing+="rename failed on a note that has a namesake and changes folder: $(tail -1 <<<"$rq_out")"$'\n'
+rq_want() {   # <file> <whole line>...
+    rq_f="$1"; shift
+    for form in "$@"; do
+        grep -qxFe "$form" "$rq/$rq_f" 2>/dev/null || missing+="rename, $rq_f: want the line: $form"$'\n'
+    done
+}
+rq_want a/wiki/ref.md 'tags: [old-note, x]' 'superseded-by: new-name.md' 'supersedes: new-name' '  - "new-name.md"' \
+    '  - old-note-two.md' 'sources: ["c/wiki/new-name.md", "see old-note there", "~/code/old-note.md", "b/wiki/old-note.md"]' \
+    'body old-note.md [[new-name]]'
+for rq_p in b c; do
+    rq_want "$rq_p/wiki/n.md" 'supersedes: old-note.md' '[[old-note]] [[c/wiki/new-name|l]] [[b/wiki/old-note]]'
+done
+rq_want a/raw/r.md 'sources: ["a/wiki/old-note.md"]' '[[c/wiki/new-name]]'
+grep -qF '3 mention(s) of old-note could not be told apart' <<<"$rq_out" ||
+    missing+="rename left ambiguous mentions and did not name them (want 3: two in c, one in prose)"$'\n'
+rm -rf "$rq"
 # The link count has its own channel, and the writes wait for the whole sweep. Measured
 # 2026-09-15: the count was read from awk's STDERR, where awk also writes its diagnostics,
 # so gawk's warning on a note with invalid UTF-8 reached the arithmetic, the sweep died
