@@ -147,14 +147,11 @@ listed, not rewritten — decide each by hand, since a product's old name in its
 not an identifier. Outside the vault it touches nothing: the project's `CLAUDE.md` on every
 machine (`Project:` and its vault paths) is edited by hand, before the next session there.
 
-**Never use `obsidian move` — the CLI does not write to this vault at all.** Measured
-2026-08-04: it set `"alwaysUpdateLinks": true` in the vault's own `.obsidian/app.json`,
-repointed no link at the time of the call, and minutes later — while the session was
-editing those same files — the GUI rewrote their backlinks from its cached copy at offsets
-valid for the pre-edit text: 8 corrupted spots in 6 files, exit 0, empty stderr. Checking
-`git status` right after the call, which the old rule required, showed nothing, because
-the damage had not arrived yet. That is why the answer is no CLI write rather than a
-better guard. The CLI keeps its read-only queries — `orphans`, `unresolved`, `deadends`,
+**Never use `obsidian move` — the CLI does not write to this vault at all.** The call can
+exit 0 with empty stderr and repoint nothing; minutes later the GUI rewrites backlinks from
+its cached copy, at offsets valid for the pre-edit text, and corrupts notes edited since.
+`git status` right after the call shows nothing, because the damage has not arrived yet.
+The CLI keeps its read-only queries — `orphans`, `unresolved`, `deadends`,
 `vault info` — and each stays behind `bash "$HOME/.claude/skills/second-brain/lib/brain.sh"
 obsidian-available "$VAULT"`, because a zero exit from the CLI proves only that *some*
 vault is open and every path is relative to that one. They are used in `/brain-lint`
@@ -165,16 +162,15 @@ Step 2; nothing else in this package touches the CLI at all.
 "Postponed until X enters work" is visible to nothing: the condition arrives *in the world*
 while the line sits unchanged in the file, and no one compares the two. So when you meet a
 deferred item whose deferral names a condition, evaluate the condition; do not read the
-date next to it as the item's freshness. Measured 2026-08-03 in this vault: a note stayed
-parked after its condition had arrived, and two more documents outlived by a day the
-decision that cancelled them. And when you defer something yourself, write **what exactly
+date next to it as the item's freshness.
+And when you defer something yourself, write **what exactly
 must happen and where that will be visible** — a condition nobody can check is a deferral
 with no end. This is why `_PROJECT.md` and `taskboard.md` record conditions rather than
 dates for anything parked.
 
 **Save reminder.**
-After 10+ exchanges suggest: "Want to run /brain-save before continuing?"
-When user says "done", "bye", "thanks", "finished" — suggest /brain-save.
+Suggest `/brain-save` when a piece of work is finished or the user is wrapping up — once at
+each such point, in the vault's working language.
 
 ## Before changing a status, state the diagnosis in one line
 
@@ -183,18 +179,9 @@ judgement about somebody else's work, not a mechanical edit. **Say what you conc
 from what evidence, in one line, before the write** — then do it. Not a question, not a
 confirmation prompt: a statement the owner can contradict while it is still cheap.
 
-Measured 2026-08-17: a session read a recorded verdict about a tool ("useful, does not fit
-our system") as a decision on the brief's own fork/no-fork stage, set `status: closed`,
-marked stage 4 removed, and propagated the closure into four vault files. The verdict was
-real; the decision it was taken for had never been made. Every individual edit was correct
-in form, and nothing in the mechanism could catch it, because the defect was in the reading
-rather than in the writing. One line — «вижу вердикт о нестыковке, читаю это как решение
-по этапу 3, закрываю бриф» — would have been contradicted in seconds.
-
-Borrowed from the nf-content `insights` skill, which returns its understanding («КАК ПОНЯЛ
-КОНТЕКСТ / ТРАНСФОРМАЦИЮ») before acting on it. Deliberately narrowed on the way in: their
-version asks after every answer, which suits an interview with a person and would be pure
-friction here. The trigger is a **status change or a closure**, not every step.
+The defect this catches is in the reading, not in the writing: a recorded verdict taken for
+a decision nobody made, then propagated through several files by edits that are each correct
+in form. The trigger is a **status change or a closure**, not every step.
 
 Where this does NOT apply, so it stays a rule rather than a ritual: your own working notes,
 adding new content, and anything the owner just asked for in those words.
@@ -205,16 +192,11 @@ Not every `.md` in a project is knowledge. A brief, an audit request or a verifi
 plan is an **instruction with a lifespan**: it is created for a run and stops being true
 when that run closes. It is not a wiki note (a note outlives the project) and not a
 session log (a log is an account, not an instruction), so it lives in the project root or
-a subfolder — and until 2026-08-17 nothing watched it.
+a subfolder.
 
 - **Prefer expressing state by LOCATION over a field.** A field has to be remembered; a
-  move is performed by the act itself. Measured twice: two verification briefs stood at
-  `status: open` for twelve days while `_PROJECT.md` already announced their runs closed,
-  and the Autopilot brief did the same for two days — while its own text warned against
-  exactly that. Borrowed from nf-content's `catalog-records`, where a pending record is
-  marked `<!-- НЕ КАТАЛОГИЗИРОВАНО -->` and *becomes* processed by moving into the
-  archive: «состояние читается по файловой системе, никакого pending-файла», which also
-  makes a repeat run safe.
+  move is performed by the act itself, and a repeat run is safe because the state is read
+  off the file system.
 - **When a field is used anyway** — and for a handful of documents it is the cheaper
   answer — closing it writes **two** things: the final `status:` *and* `closed: <date>`.
   One field says what, the other says when, and a step that writes N fields is checked
@@ -244,10 +226,9 @@ re-litigate. Created by `/brain-save` when a decision with rationale appears in 
 - Body: **two forms, chosen by one question — were there alternatives worth recording?**
   Short (no): Y-statement + the one fact that forced it + Links. Full (yes): Y-statement +
   Context / Alternatives rejected / Consequences / Review by / Links. Same frontmatter and
-  same mandatory backlink either way, so both answer the same queries. Measured
-  2026-08-04: 286 notes, median 68 lines, none under 20, and 29 with `Alternatives
-  rejected` empty or one line — with no lighter setting a small decision either inflates
-  or invents. Many decisions recorded slightly beats few recorded exhaustively; the note
+  same mandatory backlink either way, so both answer the same queries. With no lighter
+  setting a small decision either inflates or invents: many decisions recorded slightly
+  beats few recorded exhaustively, and the note
   never written because the template was heavy is the worst outcome
 - **Immutable.** To change a decision: write a NEW decision note and mark the old
   one `status: superseded` + `superseded-by: <new note>`. Never rewrite the body of
@@ -278,9 +259,6 @@ re-litigate. Created by `/brain-save` when a decision with rationale appears in 
   something already decided. So: the note with the later `date:` is current, the older
   one is to be marked (`corrected-by:` if only a fact went stale, supersession if the
   whole position moved) — and marking it is part of the same edit, not a later chore.
-  Borrowed from the nf-content record standard, which states the reason plainly:
-  *«взгляды автора меняются со временем, поэтому при конфликте записей приоритет у
-  более свежей»* — the date exists to make that resolvable rather than to decorate.
   Two conditions where this must NOT be applied blindly: a decision note carrying
   `status: accepted` outranks a newer synthesis note that merely mentions the topic
   (kind beats recency — a decision is the authority by construction), and a note whose
@@ -302,9 +280,8 @@ queue by its headings only, `## Done` not at all.** List the headings first
 (`grep -nE '^##' taskboard.md`) and read the line range above the queue — a board that
 has to be read in pieces has to be read in the RIGHT pieces. Whatever sits above
 `Backlog`, under any heading, is current work by position: a session that skips an
-unfamiliar section there skips live tasks. Measured on `goprofi-voronka` 2026-09-24: 223
-live tasks sat in 144 sections between `In progress` and `Backlog`, and no session read
-them. `/brain-save` measures that part's weight (`taskboard read at start`), so the
+unfamiliar section there skips live tasks.
+`/brain-save` measures that part's weight (`taskboard read at start`), so the
 answer to a heavy top is moving work below `Backlog`, never reading less of it.
 
 **Before searching a project's notes, list them — `brain.sh catalog <vault> --project <p>`.**
@@ -363,9 +340,7 @@ the shell prints its complaint *before* any redirection reaches the command, so
 output is empty. A file-type filter written with the glob bare after the `=` therefore
 cancels the search instead of narrowing it, and the empty result reads as "the vault
 has nothing on this" — the same wrong conclusion as a missing `-F`/`-E`, reached
-without the vault ever being read. Measured 2026-08-04 in a live session: a sweep
-checking documents against disk had its greps silently not run, and the step around
-them reported normally. Where a filter is doing real work, prefer
+without the vault ever being read. Where a filter is doing real work, prefer
 `find <dir> -name '<pattern>'`, which hands the pattern to `find` so the shell never
 expands it. Applies to every glob a command receives, not only to searches.
 
@@ -495,9 +470,6 @@ machines. The global file has the widest reach of the four and the weakest guara
 the combination is what makes it the wrong home:
 
 - `~/.claude/` is **not a version-controlled directory** — no diff, no review, no rollback.
-  Measured 2026-08-05: answering "where did this paragraph come from" took grepping stored
-  session transcripts, because the file itself carries no history. Two edits two days apart
-  were indistinguishable, so the older one read as the newer one's doing.
 - **It does not travel between machines.** It is not in the vault and not in git, so a rule
   written there for "all projects" exists on the one machine that wrote it, and no session
   on the other machine can even tell it is missing.
@@ -527,10 +499,8 @@ Three ways this goes wrong in practice:
 
 Never give a project `CLAUDE.md` a `## Current state` / `## Статус` section, and never
 let dated session entries pile up in it — `_PROJECT.md`, `taskboard.md` and session logs
-exist for that. Measured on `dimarch` 2026-07-25: that section had reached 490 lines of
-chronicle and carried six facts the vault had already corrected (repo count, a script
-renamed two weeks earlier, a finished task still listed as unwritten) — all of them wrong,
-in the file that loads first, every single session.
+exist for that. A chronicle here keeps facts the vault has already corrected, in the file
+that loads first, every single session.
 
 ## Commands
 - `/brain-setup` — first-time setup (CRITICAL_FACTS.md + SOUL.md)

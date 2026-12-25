@@ -116,9 +116,7 @@ The two formats are not ordered against each other, so "lower" is undefined betw
 them. So: if this project's value is below another project's *stamp*, say in one line
 that this machine skipped `update.sh`. If the other values are legacy literals, say
 only that those projects have not been saved since stamping began — never that they
-sit on an un-updated copy. Measured 2026-08-03, on the first save under this code:
-it reported five projects as running an old install; all five had simply not been
-saved yet, and their `1.3` was the literal this very paragraph describes.
+sit on an un-updated copy.
 
 **Do not use `obsidian property:set` here.** It does not edit the one field it is
 given: it parses the whole frontmatter and re-serializes it, rewriting every other
@@ -193,13 +191,8 @@ context, the vault diff (`git -C "$VAULT" status --porcelain` and `git -C "$VAUL
 the repository's own diff and commits of today — and write the log from those, not from
 recollection. **Say in the log that compaction happened**, so the next session knows the
 account was reconstructed rather than remembered.
-Borrowed from the nf-content `insights` skill, which carries the same instruction for the
-same reason at the same point (its ЭТАП 6 collects the session's material into records):
-*«защита от сжатия контекста: если к этому моменту произошла компрессия — перед сбором
-просмотреть все сообщения эксперта в чате»*. Note what `save-report` (Step 8) can and
-cannot do about this: it measures which FILES a save touched, so it catches a step that
-wrote nothing at all, and it cannot see a log that was written thinly. Only this
-instruction covers that.
+`save-report` (Step 8) catches a step that wrote nothing at all, not a log that was written
+thinly: only this instruction covers that.
 
 ```markdown
 ---
@@ -245,9 +238,7 @@ When rewriting a synthesis note:
 
 **Before writing a final `status:` on somebody else's note, state the diagnosis in one
 line** — what you concluded and from what evidence — then write it. Not a question: a
-statement the owner can contradict while it is still cheap. Measured 2026-08-17: a
-recorded verdict was read as a decision that had never been made, and the closure
-propagated into four files with every individual edit correct in form. See `SKILL.md`,
+statement the owner can contradict while it is still cheap. See `SKILL.md`,
 "Before changing a status, state the diagnosis in one line".
 
 **Decision notes are an exception to rewrite:** if a new decision supersedes an old one,
@@ -275,16 +266,11 @@ made-up enum value is a schema violation with the same shape as the legacy
 `status: superseded-by: x` bug above: a fact smuggled into a field that cannot hold it,
 invisible to every property query that filters on `status`.
 
-Found live 2026-07-22 in `puzzlebot-voronka`: a decision retiring all video from block
-group `03-O-biznese` was later partly reversed — video restored for sub-blocks 005-007,
-while 001-004 stayed video-free. The note recording the reversal is written correctly
-already, and this is the rule to follow: **its body restates the full current policy
-for the whole scope, not just the delta.** It says explicitly that 001-004 remain
-video-free, even though that part didn't change. A reader who opens only the new note
-gets complete current policy; nothing sends them back to the old note to reconstruct
-what still applies. The old note keeps `status: superseded` — it stopped being the
-authority for any part of its original scope the moment a newer note took over that
-scope, even the part it left unchanged.
+**The new note's body restates the full current policy for the whole scope, not just the
+delta** — including the parts that did not change, so a reader who opens only the new note
+gets complete current policy. The old note keeps `status: superseded`: it stopped being the
+authority for any part of its original scope the moment a newer note took over that scope,
+even the part it left unchanged.
 
 ### When only a supporting fact went stale — `corrected-by:`
 
@@ -335,13 +321,10 @@ Answer one question before writing: **were there alternatives worth recording?**
   would reasonably try it. Use the **full form**, and put the substance in
   `Alternatives rejected`.
 
-Measured across the vault 2026-08-04: 286 decision notes, median **68 lines**, **not one
-under 20** — there was no lighter setting, so a one-sentence decision either inflated to
-fill the sections or invented content for them. 29 notes carry `Alternatives rejected`
-empty or one line long, which is that inflation showing. Both failures cost the same
-thing twice: the session's tokens now, and every future read of a section that says
-nothing. The rule is *many decisions recorded slightly* over *few recorded exhaustively* —
-a note that never got written because the template was heavy is the worst outcome of all.
+With no lighter form a one-sentence decision either inflates to fill the sections or invents
+content for them, and every future read pays for a section that says nothing. The rule is
+*many decisions recorded slightly* over *few recorded exhaustively* — a note that never got
+written because the template was heavy is the worst outcome of all.
 
 **Short form:**
 
@@ -393,10 +376,8 @@ The `_PROJECT` backlink is mandatory. `related:` takes every note this decision 
 actually related to — and is **deleted entirely, placeholder and label, when the decision
 is first on its topic**. Do not keep the placeholder and do not link something adjacent to
 avoid an empty line: the graph is read as evidence that a relation holds, so a fabricated
-one costs more than an absent one. Measured 2026-08-04: 6 decision notes across 4 projects
-carried the `_PROJECT` link alone, which was correct authoring against a rule that then
-demanded two — the rule was the defect, not the notes. Their siblings arrive later and
-link back; `/brain-lint` reports the state as `wiki-no-sibling` without asking anyone to fake it.
+one costs more than an absent one. Siblings arrive later and link back; `/brain-lint` reports
+the state as `wiki-no-sibling` without asking anyone to fake it.
 
 Then add the `[[wikilink]]` to this note from `_PROJECT.md` "Key decisions" section.
 
@@ -433,11 +414,7 @@ about the individual entry, not a property of the section, and it is false for e
 entry written before the session-log link became routine. Open each entry you are
 about to drop: it must carry a `[[sessions/...|session log]]` link *and* that file
 must exist. If it does not, the entry is the only record there is — carry its durable
-facts into `Current state` or `architecture-map.md` first, then delete. Measured
-twice: 2026-07-26 in `goprofi-voronka`, where two of four entries had no log and the
-links were written before compressing, and 2026-08-03 in `_mac/mac-setup`, where the
-dropped 2026-07-15 entry had no log and none existed — its facts happened to survive
-in `architecture-map.md`, which was luck, not a check.
+facts into `Current state` or `architecture-map.md` first, then delete.
 
 ### For future Claude (in _PROJECT.md itself)
 A bounded, curated quick-reference of hard constraints and currently-relevant
@@ -547,18 +524,8 @@ exist yet, create it using the project's current structure.
 **Then stamp `updated:` to today either way — after a rewrite, and after reading the map and
 finding it still correct.** On this file `updated:` means *confirmed accurate as of*, not
 *changed on*: a map is a claim about the code, and a claim nobody re-read is not fresher for
-having been left alone. The old wording stamped only on a rewrite, which put this step in
-direct contradiction with the `map-stale` finding — that finding fires as soon as the newest
-session log is younger than the map, so after any session that touched no structure it fired
-by construction, and the only way to clear it was the stamp this step forbade. Measured
-2026-08-20: one session changed a single file, Step 5 answered `unchanged` honestly, and the
-same run produced a NEW finding. This project has cut four always-firing signals already.
-
-The alternative — teaching `map-stale` to compare against structural change instead of
-session dates — is refused, and for a reason already settled elsewhere: the lint would have
-to read the project's code, and the vault records no route to it. That is why
-`claude-md-audit` takes its path as an argument rather than guessing one, and the same
-constraint applies here.
+having been left alone. `/brain-lint` reports `map-stale` as soon as the newest session log
+is younger than the map, so a correct map left unstamped becomes a finding.
 
 If you did not read the map, do not stamp it. An unread map with a fresh date is worse than
 a stale one, because the finding that would have caught it is now silent.
@@ -625,9 +592,7 @@ measure (an error, not a pass — say so; do not report a clean save off it).
 The output is the Result block's raw material, and it is not optional prose:
 
 - **`ok`** — the step wrote something. Carry its numbers into the block as they are.
-  Note `updated` and `brain-version` are reported separately: Step 0b stamps two fields,
-  and until 2026-08-16 only one of them was checked — a save that stamped the version and
-  not the date read as fully green.
+  `updated` and `brain-version` are reported separately, because Step 0b stamps two fields.
 - **`MISSING`** — a step that is owed unconditionally left no trace on disk. Either go
   back and do it now, or write the line **"step skipped: <step> — <reason>"** in the
   Result. Never both silent and finished.

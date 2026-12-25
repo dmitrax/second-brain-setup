@@ -26,9 +26,11 @@ conflicts at push by construction. And asking the user seven questions only to f
 the first write afterwards is the worse order: find out the vault is unusable while it
 still costs nothing.
 
-## Step 1: Ask 7 questions one by one
+## Step 1: Collect 7 answers
 
-Ask questions sequentially, wait for each answer before proceeding:
+Take what the request and the directory already show (a manifest shows the stack, existing
+files show whether work has started), say what you took, and ask for the rest in one message.
+Always ask question 7: it decides whether `CLAUDE.md` can reach a public repository.
 
 1. "What is this project? (one or two sentences)"
 2. "What is the concrete end goal? What does done look like?"
@@ -294,7 +296,7 @@ pyenv, the system one breaks X", a build command that cannot be guessed. They go
 services the project uses — is already written by Step 3 into `_PROJECT.md` and by Step 3c
 into `architecture-map.md`, and `/brain-save` keeps both current. A third copy here would
 be the only one no command ever updates, and for a public repo Step 5 also puts this file
-in `.gitignore`, so it is the one copy nobody sees changing. Checked by preflight 10b.
+in `.gitignore`, so it is the one copy nobody sees changing.
 
 **The template has no status section on purpose.** This file loads in full at every
 session start, before the topic is known, so it holds only what cannot expire — rules,
@@ -327,8 +329,7 @@ Inform the user:
 history, no diff at commit time, and no review — so anything wrong in it drifts
 invisibly and indefinitely. That is a second, independent reason nothing expiring may
 be written there (see `SKILL.md`, "What belongs where"): the vault is versioned and
-this file is not. Confirmed live on `dimarch` 2026-07-25 — six stale facts, none of
-which any commit would ever have shown.
+this file is not.
 
 **If $REPO_VISIBILITY = "private":**
 

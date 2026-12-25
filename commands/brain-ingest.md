@@ -121,9 +121,7 @@ Name = statement answering "what was decided and why it matters":
 
 **Before writing a final `status:` on somebody else's note, state the diagnosis in one
 line** — what you concluded and from what evidence — then write it. Not a question: a
-statement the owner can contradict while it is still cheap. Measured 2026-08-17: a
-recorded verdict was read as a decision that had never been made, and the closure
-propagated into four files with every individual edit correct in form. See `SKILL.md`,
+statement the owner can contradict while it is still cheap. See `SKILL.md`,
 "Before changing a status, state the diagnosis in one line".
 
 **Decision notes are immutable.** Do not edit a decision to change it. Write a new
@@ -135,9 +133,7 @@ invalid YAML and makes the whole frontmatter unparseable).
 If a future session that does not know why an option was rejected would reasonably try it,
 use the full form and put the substance in `Alternatives rejected`. Otherwise the short
 form is the complete note — same frontmatter, same mandatory backlink, same queries find
-it. Measured 2026-08-04: of 286 decision notes in the vault none is under 20 lines and 29
-carry `Alternatives rejected` empty or one line long, which is what a template with no
-lighter setting produces.
+it.
 
 **Short form:**
 
@@ -221,9 +217,8 @@ ENTRY
 
   It inserts at the **top** of the knowledge-transfers section and refuses an empty
   entry, a missing section, a bad date and an exact duplicate. Editing the file instead
-  appends to its end, and the end sat inside a heading dated weeks earlier — measured
-  2026-08-17: 89 August entries under a July heading, invisible because appending is
-  never an error. No variable expands inside the quoted heredoc: write the names out.
+  appends to its end, under whatever old heading sits there, and nothing reports it. No
+  variable expands inside the quoted heredoc: write the names out.
 
 ## Result
 

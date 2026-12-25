@@ -66,10 +66,7 @@ it is false, so say so where it would be read as fact:
   run reported them as GONE — twice wrong, in opposite directions, nobody having fixed
   anything. Either carry those baseline lines forward verbatim or skip `--seal` and say why.
 
-Measured 2026-08-04 on a machine excluding one directory: `obsidian unresolved` reported
-93 broken links of which 91 pointed at files correct on the other machine, and three
-baseline findings had gone GONE with nobody fixing them. A check cannot tell "absent" from
-"not checked out" on its own — only this step can.
+A check cannot tell "absent" from "not checked out" on its own — only this step can.
 
 ## Step 1: Run the checks
 
@@ -90,11 +87,6 @@ behind its own last session is the `stale-project` case seen from the other side
 is a finding on its own — do not turn them into one, there is deliberately no threshold
 here.
 
-Why this call sits in a command rather than in prose: `catalog` shipped 2026-08-17 with no
-call site at all, reachable only if a session happened to remember it. That is the third
-failure mode this project keeps re-learning — the step exists, it is executable, and it
-runs never. Checked by preflight 47.
-
 One finding per line, `key<TAB>detail`. It **fails** rather than printing an empty result
 when its input is empty — "found nothing" and "never looked" are different facts and only
 one deserves a green. If it exits non-zero, report that and stop; do not fall back to
@@ -109,11 +101,8 @@ oversight:
 - `project-unregistered` / `registry-stale` — a registry-versus-filesystem disagreement
   is a vault-level fact with no owning project.
 
-Everything else scopes. It did not until 2026-08-04: `--project nf-content` returned 16
-findings of which 12 belonged to seven other projects, because the scope reached the
-per-project loop and not the file sweeps. A report whose header does not match its body
-teaches the reader to skim it. A `--project` matching nothing now fails rather than
-returning quietly — otherwise a typo reads as a clean project.
+Everything else scopes. A `--project` matching nothing fails rather than returning quietly —
+otherwise a typo reads as a clean project.
 
 What the keys mean and what each is worth:
 
@@ -130,15 +119,15 @@ grows legitimately.
 
 | Key | What to do |
 |---|---|
-| `current-state:<project>` | `## Current state` over ~30 lines. Status and open blockers only — look for paragraphs restating a wiki note that already exists and collapse each to one line + `[[wikilink]]`. **Replaced the summed `prose-budget` on 2026-08-16:** that one added three sections, two of which already carry their own limits, so a project was penalised twice for one thing and the only unregulated section got whatever remained. It fired in 66 of 96 revisions on `goprofi-voronka` and 11 of 14 on `_arch/dimarch` — a warning that frequent stops being read. |
+| `current-state:<project>` | `## Current state` over ~30 lines. Status and open blockers only — look for paragraphs restating a wiki note that already exists and collapse each to one line + `[[wikilink]]`. |
 | `session-list:<project>` | More than ~5 entries in `Last session` / `Последняя сессия` (one section, matched under both spellings). Drop the oldest — but open each first and check it carries a `[[sessions/...]]` link to a file that exists, because that is what makes deletion safe. Counted in **entries**, not lines: the same five entries span 5 lines in one project and 26 in another. |
 | `ffc-budget:<project>` | `## For future Claude` over ~20 lines. Same fix; this section has no template default anywhere, so it drifts furthest unnoticed. |
 | `taskboard-done:<project>` | `brain.sh archive <taskboard> <archive-note> --before <YYYY-MM-DD> --apply` — moves dated Done entries into the archive note. Both flags are part of the call: without `--before` it exits 1, without `--apply` it is a dry run that exits 0 having moved nothing. Never retype entries by hand. The detail names how many of them are dated: when that number is far below the total, `archive` cannot clear the threshold and running it again will not help — the entries were closed without a date, and a top-level entry carries `YYYY-MM-DD` from the moment it is closed. When that number is 0 the advice to archive is unactionable, and `prose-budget` says so in place of it: recover the dates with `brain.sh backfill-dates <taskboard> --apply`, which gives each undated entry the date of the first commit showing it closed (dry-run by default; it refuses outside git and on entries it cannot tell apart). A closed sub-item is not an archivable entry and is not counted as one. |
-| `taskboard-inprogress:<project>` | Counted on the **largest single `###` block** of open top-level items, never on their sum, and the detail names that block. Two re-aims, each on evidence: from lines to items, because a board requiring each task to carry its measurement read 1148/300 with 64 genuinely open tasks; then from the sum to the block (2026-08-30), because the sum adds "how much is not cleared" to "how much is planned" and punishes a roadmap as debt. Measured on the two boards it had ever accused — the only sound test, since their plan share differs: 218 open items of which 17 are a sprint order and 14 a session plan, and neither recorded candidate brought it under budget (by priority marker 135, by dropping the plan sections 187). The largest block isolates what the analysis called real debt. `brain.sh sweep-closed` first: it moves closed top-level items out of In progress into Done, which is where the weight usually is. Then `archive` on what landed there, with both flags as above. If the block still exceeds, it is genuinely open work — say so and leave it as a task rather than trimming live content. |
+| `taskboard-inprogress:<project>` | Counted on the **largest single `###` block** of open top-level items, never on their sum — a sum adds what is planned to what is not cleared and punishes a roadmap as debt. The detail names that block. `brain.sh sweep-closed` first: it moves closed top-level items out of In progress into Done, which is where the weight usually is. Then `archive` on what landed there, with both flags as above. If the block still exceeds, it is genuinely open work — say so and leave it as a task rather than trimming live content. |
 | `taskboard-read:<project>` | Kilobytes above the first queue or record heading (`Backlog` in any case, `Бэклог`, `Done`, `Завершено`) — the part a session reads in full at every start; over 64 KB, about 19 thousand tokens. A **cost, not a debt**, and that is why it is not one more reading of `taskboard-inprogress`: every other taskboard counter asks how much work is not done, and `goprofi-voronka` grew to 14 087 lines (~395 thousand tokens) with all of them green — first in In progress blocks under 40 items, then in 144 sections moved below In progress, which emptied In progress and cost the reader nothing. Measured over every revision of all 15 boards on 2026-09-24: goprofi above 64 KB in 398 of 459, this project in 57 of 139 before its 09-15 clean-up, the other 13 never. What to do: move whatever is not current work below `## Backlog` (a queue is read by its headings only), `sweep-closed` and `archive` what is closed. Never delete live content to meet the number. |
 | `project-read:<project>` | Kilobytes of the whole `_PROJECT.md`, over 32 KB. Every section of it is read at session start, and the section counters see neither an unnamed section nor a line's length: `goprofi-voronka` carried 162 KB under `ok, 30/30`. A **cost, not a debt**. Move, never delete: a long `Key decisions` list goes verbatim into a file beside it, reached by grep, with the newest entries and a pointer staying. |
 | `closed-outside-done:<project>` | Closed items sitting in a section that is neither `## Done` nor `## In progress` — the two a tool files. The detail names each section with its size, largest first, and folds the tail after five (`+N more sections (M items)`), because one figure hides different answers: goprofi's 164 on 2026-09-10 were 98 in a session plan, ~28 in sections its owner keeps as done, and 19 in `Backlog`. Nothing files them: `sweep-closed` walks `In progress` by construction, so an item ticked in `Backlog` stays there for good. Measured 2026-08-29: 52 on this project's own board, 28 in goprofi, 23 and 20 in the dimarch pair, against an estimate of seven. **Move and date in one pass:** `brain.sh backfill-dates <taskboard>` dates entries in `Done` only, and reads history across the whole file, so an entry ticked outside `Done` is datable once it is there — move, then run it with `--apply` before the save. Left undated in `Done`, it creates a threshold no amount of archiving can satisfy. (Until 2026-09-15 this said "date them before moving them", an order the command could not carry out; it now names the undated entries it did not look at.) A fact, never a threshold — the queue is not debt, and a size limit on `Backlog` is refused on the same grounds. |
-| `stale-project:<project>` | A session log exists that `_PROJECT.md` does not reflect — the save skipped Step 0b, or the file was edited by hand. Stamp it: `brain.sh stamp-field <_PROJECT.md> updated <the session's date>`, after checking the section text actually covers that session. **It no longer measures the calendar.** Until 2026-08-16 it fired at 14 days since `updated:`, which reports how recently the owner chose to work on a project, not whether anything is wrong: 7 findings on the live vault, all noise, every one of those projects having `updated:` exactly equal to its own last session. |
+| `stale-project:<project>` | A session log exists that `_PROJECT.md` does not reflect — the save skipped Step 0b, or the file was edited by hand. Stamp it: `brain.sh stamp-field <_PROJECT.md> updated <the session's date>`, after checking the section text actually covers that session. It does not measure the calendar: how recently the owner chose to work on a project is not a defect. |
 | `scope-note:not-active` | Not a finding — the list of projects whose freshness checks were skipped because `status:` is not `active` (`reference`, `paused`, `archived`). Read it as the coverage statement it is: if a project you expect to be watched appears here, its status is wrong. Content checks still apply to those projects; only staleness is exempt. |
 | `stale-draft:<path>` | `status: draft` over 14 days → promote to stable or delete. A draft in a project whose `status:` is not `active` is exempt: days elapsed there measure the owner's priorities, not the note. |
 | `map-stale:<project>` | Architecture map older than the last session that touched code. |
@@ -251,15 +240,11 @@ usually needs action; then **WORSE**, then GONE (something was fixed — confirm
 deliberate), then BETTER, then the count of unchanged, which is parked debt and needs no
 re-litigation.
 
-**`WORSE` is a finding that kept its key and grew**, and the delta was blind to it until
-2026-08-26: keys are what get compared, so a debt that doubles reads as parked. Measured
-against the 08-23 baseline — goprofi's board 184 -> 197, `wiki-no-sibling:_mac/mac-setup`
-2 -> 4, and this project's own board 70 -> 62 the good way — all of it inside `known and
-unchanged`. Only the types marked **counted** in the table above are read this way, and
-only their leading number. The trait is declared rather than inferred for one measured
-reason: `stale-draft`'s detail opens with a number too, but that number is days elapsed
-and grows every night, so inferring would have produced seven permanent `WORSE` lines —
-the fifth signal-that-always-fires this project has had to cut. `BETTER` is the same
+**`WORSE` is a finding that kept its key and grew**: keys are what get compared, so without
+it a debt that doubles reads as parked. Only the types marked **counted** in the table above
+are read this way, and only their leading number. The trait is declared rather than
+inferred: `stale-draft`'s detail opens with a number too, but that number is days elapsed
+and grows every night. `BETTER` is the same
 comparison the other way and costs nothing; it is the only place progress on parked debt
 is ever visible.
 
@@ -273,18 +258,13 @@ line, the date and the finding count. A scoped seal never touches it: that run c
 a vault, and letting it stamp the record would make a partial pass read as a full one.
 `/brain-save` prints the record's age at every save, as context and with no threshold on it.
 
-**The `--all` run is maintenance of THIS project, not a routine of the vault**, and saying
-so is the point rather than a note in passing. A project save compares only its own project
-by design — the rule is that a run reports only what it compared — so a neighbour's
-regression is seen by nobody until somebody runs `--all`. Measured 2026-09-04: nine of the
-fourteen baseline writes since 08-03 came from sessions of `second-brain-setup`, three more
-touch only `00-system`, and the gaps between full passes run 2, 3, 4, 3, 6, 1 and **12**
-days. A cross-project defect lives exactly that long: `closed-outside-done` counted `In
-progress` for six days, and a false `decision-ref` sat in the vault from 08-31 to 09-04.
-Measured again 2026-09-09, five days on: one NEW finding and three grown, one of them
-28 -> 164. So: when a session opens this project, the full pass is part of the visit.
-`brain.sh release-check <vault>` already runs the same scope-less collect — it is simply
-locked behind "I am thinking about a release", which is why it is named here too.
+**The `--all` run is maintenance of the package repository, `second-brain-setup`, not a
+routine of the vault.** A project save compares only its own project by design — the rule is
+that a run reports only what it compared — so a neighbour's regression is seen by nobody
+until somebody runs `--all`. When a session opens in `second-brain-setup`, the full pass is
+part of the visit; in any other project run it only when the user asks for it.
+`brain.sh release-check <vault>` runs the same scope-less collect, but only when a release is
+being prepared.
 
 **A changed key set produces fake deltas, and they are recognisable.** Adding, renaming or
 dropping a check shows up as a NEW and a GONE for what is one unchanged finding. The tell
