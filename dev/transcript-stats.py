@@ -109,11 +109,58 @@ class Paths:
         return not p.lower().endswith((".md", ".txt", ".log", ".jsonl"))
 
 
-def classify_bash(cmd, cwd, P):
-    """Labels of one Bash call: a dict of booleans, the brain.sh subcommands, edited files."""
+STRING = r"[rf]*(?P<q>'{3}|\"{3}|'|\")(?P<s>.*?)(?P=q)|sys\.argv\[(?P<i>\d+)\]|(?P<n>[A-Za-z_]\w*)(?!\s*\()"
+
+
+def python_writes(code, argv, cwd):
+    """Files a Python script writes. A path is usually built from pieces (V + "/x.md"), so names
+    are resolved through their assignments; a path that arrives as a function parameter falls
+    back to every path-like string of the script, each tried under every known folder."""
+    vals = collections.defaultdict(list)
+
+    def value(expr):
+        """All readings of an expression made of strings, names, argv, joins and Path()."""
+        outs = [""]
+        for m in re.finditer(STRING, expr, re.S):
+            if m.group("q"):
+                piece = [m.group("s")]
+            elif m.group("i"):
+                i = int(m.group("i"))
+                piece = [argv[i - 1]] if 0 < i <= len(argv) else []
+            else:
+                piece = vals.get(m.group("n"), [])
+            if piece:
+                sep = "/" if re.search(r"/\s*$|join\([^()]*,\s*$", expr[:m.start()]) else ""
+                outs = [o + (sep if o else "") + q for o in outs for q in piece][:40]
+        return [re.sub(r"^~", HOME, o) for o in outs if o]
+
+    for m in re.finditer(r"(?:^|[;\n])[ \t]*(\w+)\s*=\s*([^=\n;][^\n;]*)", code):
+        if not re.search(r"\bread|\.replace\(|json\.load", m.group(2)):
+            vals[m.group(1)] += [v for v in value(m.group(2)) if len(v) < 300 and "\n" not in v]
+    targets = re.findall(r"open\(((?:[^()]|\([^()]*\))*?),\s*(?:mode=)?['\"][wa]b?\+?['\"]", code)
+    targets += re.findall(r"([\w.]+|Path\([^()]*\))\.write_text\(", code)
+    found, loose = [], False
+    for x in targets:
+        got = value(x)
+        loose |= not got
+        found += got
+    if loose:
+        folders = {v.rstrip("/") for vs in vals.values() for v in vs
+                   if v.startswith("/") and not re.search(r"\.\w{1,5}$", v)}
+        for q in re.findall(r"['\"]([\w@~./ -]+\.\w{1,5})['\"]", code):
+            q = re.sub(r"^~", HOME, q)
+            found += [q] if q.startswith(HOME) else [f + "/" + q.lstrip("/") for f in folders] or [q]
+        found += [x for x in argv if re.search(r"\.\w{1,5}$", x)]
+    return [absolute(x, cwd) for x in found if re.search(r"\w$", x) and "{" not in x]
+
+
+def classify_bash(cmd, cwd, P, env=None, scripts=None):
+    """Labels of one Bash call: a dict of booleans, the brain.sh subcommands, edited files.
+    `scripts` carries files written by heredoc, so a script saved first and run later is seen."""
+    scripts = {} if scripts is None else scripts
     r = {k: False for k in KEYS}
     subs, edited = [], []
-    env = {"HOME": HOME}
+    env = dict(env or {}, HOME=HOME)
     for raw, body in split_shell(cmd):
         raw = re.sub(r"^(?:[({!]\s*|(?:then|do|else|if|while|time)\s+)+", "", raw)
         while True:                                    # leading VAR=value words
@@ -133,6 +180,15 @@ def classify_bash(cmd, cwd, P):
         if not w:
             continue
         name = os.path.basename(w[0])
+        # `bash -c '…'` is a wrapper, not a command: classify what it runs
+        c_at = next((i for i, x in enumerate(w[1:4], 1) if re.fullmatch(r"-[a-z]*c", x)), None)
+        if name in ("bash", "sh", "zsh") and c_at and c_at + 1 < len(w):
+            inner = {**env, **{str(i): v for i, v in enumerate(w[c_at + 2:])}}
+            sub_r, sub_s, sub_e = classify_bash(w[c_at + 1].replace('\\"', '"').replace("\\$", "$"), cwd, P, inner, scripts)
+            r = {k: r[k] or sub_r[k] for k in KEYS}
+            subs += sub_s
+            edited += sub_e
+            continue
         args = [x for x in w[1:] if not x.startswith("-")]
         flags = [x for x in w[1:] if x.startswith("-")]
         if name == "cd":
@@ -144,6 +200,18 @@ def classify_bash(cmd, cwd, P):
                   for t in re.findall(r"(?<![0-9&<=-])>{1,2}\s*(\"[^\"]+\"|'[^']+'|[^\s;&|()<>]+)", re.sub(
                       r"'[^']*'", lambda m: m.group(0) if m.group(0)[1:2] in "/." else "''", s))]
 
+        if name == "cat" and body and writes:
+            scripts[writes[0]] = body
+        # a script saved earlier and run now; not `bash -n`, and not `python3 - FILE <<EOF`
+        ran = None if body or "-" in w or "-n" in flags else next((x for x in paths[:1] if x in scripts), None)
+        if name in ("bash", "sh", "zsh") and ran:
+            inner = {**env, **{str(i): v for i, v in enumerate(args)}}
+            rest = {k: v for k, v in scripts.items() if k != ran}
+            sub_r, sub_s, sub_e = classify_bash(scripts[ran], cwd, P, inner, rest)
+            r = {k: r[k] or sub_r[k] for k in KEYS}
+            subs += sub_s
+            edited += sub_e
+            continue
         # brain.sh, by path or through a variable already expanded
         for i, a in enumerate(w):
             if a.endswith("brain.sh") and i + 1 < len(w) and re.fullmatch(r"[a-z][a-z-]+", w[i + 1]):
@@ -178,11 +246,12 @@ def classify_bash(cmd, cwd, P):
             writes += paths
         if name in ("cp", "mv", "rm") and paths:
             writes += paths[-1:]
-        if name in ("python", "python3", "perl", "ruby", "node"):
-            code = body or s
-            if re.search(r"write_text|\.write\(|open\([^)]*['\"][wa]b?['\"]|writeFile|-i\b|\bpi\b", code):
-                writes += [absolute(x, cwd) for x in re.findall(r"['\"]([\w@~./ -]+\.\w{1,5})['\"]", expand(code, env))]
-                writes += [p for p in paths if re.search(r"\.\w{1,5}$", p)]
+        if name in ("python", "python3"):
+            code = body or scripts.get(ran, "") or s
+            argv = [absolute(x, cwd) if "/" in x or "." in x else x for x in args if x != "-" and absolute(x, cwd) != ran]
+            writes += python_writes(expand(code, env), argv, cwd)
+        if name in ("perl", "ruby") and any("i" in f for f in flags):
+            writes += [p for p in paths if re.search(r"\.\w{1,5}$", p)]
         if name == "git":
             gdir = cwd
             if "-C" in w[1:-1]:
@@ -190,6 +259,8 @@ def classify_bash(cmd, cwd, P):
             if "commit" in w and P.in_vault(gdir):
                 r["vault_commit"] = True
         for p in writes:
+            if p == cwd or ("$" in p and not P.in_vault(p)):
+                continue                               # a target this parser could not resolve
             if P.in_vault(p):
                 r["vault_write"] = True
                 if p.endswith("/connections.md"):
@@ -212,7 +283,7 @@ def load(job):
     Runs in a worker process, so tool output is reduced to the two facts the metrics need."""
     path, vault = job
     P = Paths(vault)
-    events, results, raw_calls, parsed, cwd0 = [], {}, 0, 0, None
+    events, results, scripts, raw_calls, parsed, cwd0 = [], {}, {}, 0, 0, None
     for line in open(path, encoding="utf-8", errors="replace"):
         # most of the bytes are snapshots and attachments: skip them before parsing
         if '"type":"user"' not in line and '"type":"assistant"' not in line:
@@ -239,9 +310,11 @@ def load(job):
                      labels={k: False for k in KEYS}, subs=[], edited=[])
             i = e["inp"]
             if b["name"] == "Bash":
-                e["labels"], e["subs"], e["edited"] = classify_bash(i.get("command", ""), cwd, P)
+                e["labels"], e["subs"], e["edited"] = classify_bash(i.get("command", ""), cwd, P, None, scripts)
             elif b["name"] in ("Edit", "Write", "NotebookEdit", "MultiEdit"):
                 p = i.get("file_path") or i.get("notebook_path") or ""
+                if b["name"] == "Write":
+                    scripts[p] = i.get("content", "")
                 if P.in_vault(p):
                     e["labels"]["vault_write"] = True
                     e["labels"]["conn_write"] = p.endswith("/connections.md")
@@ -280,11 +353,17 @@ def load(job):
     return events, cwd0
 
 
-def project_of(cwd, vault):
-    name = os.path.basename(cwd or "")
-    for rel in (name, "_mac/" + name, "_arch/" + name):
-        if name and os.path.isfile(os.path.join(vault, rel, "_PROJECT.md")):
-            return rel
+def project_of(cwd, vault, aliases=None):
+    """The vault project of a working directory: its own name, else the nearest parent's,
+    since one project may hold several repositories. A renamed project needs an alias."""
+    d = (cwd or "").rstrip("/")
+    while d.startswith(HOME + "/"):
+        name = os.path.basename(d)
+        name = (aliases or {}).get(name, name)
+        for rel in (name, "_mac/" + name, "_arch/" + name):
+            if os.path.isfile(os.path.join(vault, rel, "_PROJECT.md")):
+                return rel
+        d = os.path.dirname(d)
     return None
 
 
@@ -378,7 +457,7 @@ def frame(a, P, polygon=False):
         fresh = [e for e in ev if e["uuid"] not in seen]
         seen.update(e["uuid"] for e in ev)
         ev = fresh
-        proj = project_of(cwd, a.vault)
+        proj = project_of(cwd, a.vault, a.aliases)
         if (proj == POLYGON) != polygon:
             continue
         ev = [e for e in ev if a.since <= e["ts"][:10] <= a.until]
@@ -397,7 +476,7 @@ def subagents(a):
     out = collections.defaultdict(collections.Counter)
     with multiprocessing.Pool(max(1, (os.cpu_count() or 2) // 2)) as pool:
         for ev, cwd in pool.map(load, jobs, chunksize=1):
-            p = project_of(cwd, a.vault)
+            p = project_of(cwd, a.vault, a.aliases)
             ev = [e for e in ev if e["kind"] == "tool" and a.since <= e["ts"][:10] <= a.until]
             if not p or p == POLYGON or not ev:
                 continue
@@ -426,7 +505,9 @@ def main():
     ap.add_argument("--seed", type=int, default=20261225)
     ap.add_argument("-n", type=int, default=30)
     ap.add_argument("--out", help="sample: labels; report: incidental hits, for the judge")
+    ap.add_argument("--alias", action="append", default=[], metavar="OLD=NEW", help="a renamed project; repeatable")
     a = ap.parse_args()
+    a.aliases = dict(x.split("=", 1) for x in a.alias)
     P = Paths(a.vault)
 
     if a.mode == "dev":
