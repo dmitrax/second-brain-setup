@@ -4289,7 +4289,7 @@ bash "$LIBSH" catalog "$cv" --project nowiki >/dev/null 2>&1 &&
 grep -qEe 'bash "\$BRAIN" catalog' "$SCRIPT_DIR/commands/brain-lint.md" ||
     missing+="no command invokes catalog — it would exist and never run"$'\n'
 grep -qFe 'brain.sh catalog' "$SCRIPT_DIR/SKILL.md" ||
-    missing+="SKILL.md does not tell a session to list notes before searching them"$'\n'
+    missing+="SKILL.md does not name catalog — a session could not learn that it exists"$'\n'
 
 # Generated, never stored: the command must not leave an index file behind.
 # No `find … | grep -q .`: grep -q exits at the first match, the producer dies of
@@ -5859,7 +5859,7 @@ chmod 644 "$nv/proj/wiki/synthesis-note.md"
 
 [ "$(find "$nv" | LC_ALL=C sort)" = "$nv_before" ] || missing+="  notes-for wrote into the vault"$'\n'
 grep -qFe 'brain.sh notes-for' "$SCRIPT_DIR/SKILL.md" ||
-    missing+="  SKILL.md does not tell a session to ask before changing a file — it would exist and never run"$'\n'
+    missing+="  SKILL.md does not name notes-for — a session could not learn that it exists"$'\n'
 rm -rf "$nv" "$nv.err"
 if [ -n "$missing" ]; then
     fail "notes-for answers wrongly, answers from history, or stays silent on nothing" "$missing"

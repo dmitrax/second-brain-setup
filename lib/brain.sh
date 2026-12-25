@@ -91,7 +91,9 @@ usage: brain.sh <command> [args]
                                place, so sessions appended to the end of the file, which
                                sat inside a heading dated weeks earlier. Writes at once —
                                an append has nothing to preview, and a default no-op
-                               would read as a recorded connection. Refuses an empty
+                               would read as a recorded connection. No command
+                               prescribes it since 2026-12-25: measured, 85 entries
+                               written against one read. Refuses an empty
                                entry, a missing section, a bad date and an exact
                                duplicate; verifies the count grew by exactly one.
   prose-budget <project dir | _PROJECT.md> [taskboard.md]
@@ -125,7 +127,7 @@ usage: brain.sh <command> [args]
   save-report <vault> <project>
                                print what this save actually left on disk — session log,
                                wiki notes, decision notes, version stamp, _PROJECT.md,
-                               taskboard, map, index, connections, local keys — measured
+                               taskboard, map, index, local keys — measured
                                against the vault's working tree, so a skipped step shows
                                up as MISSING instead of as a filled-in template line.
                                Run it AFTER the writes and BEFORE the commit.
@@ -3106,14 +3108,7 @@ save_report() {
         _sr_line "n/a" "index.md" "no new notes to register"
     fi
 
-    # ── 9. connections.md (Step 7) ───────────────────────────────────────────
-    if [ -n "$(_sr_sel any "00-system/connections.md" <<<"$changes")" ]; then
-        verdict ok "connections.md" "updated"
-    else
-        verdict ANSWER "connections.md" "unchanged — say whether anything applies to another project"
-    fi
-
-    # ── 10. local conventions (Step 0c) ──────────────────────────────────────
+    # ── 9. local conventions (Step 0c) ──────────────────────────────────────
     # The step that leaves the least trace of all: it does not write a file, it makes the
     # session write the right keys. So check the RESULT — does the new log carry the keys
     # this project's earlier logs carry? Keys only, never values: the same session wrote

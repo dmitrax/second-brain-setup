@@ -86,8 +86,8 @@ At session start, Claude reads `CRITICAL_FACTS.md`, `_PROJECT.md`, and the part 
 all — and immediately knows the full context. No re-explaining. What that read costs is
 measured: `/brain-lint` reports a `_PROJECT.md` over 32 KB and a board over 64 KB above
 `Backlog`.
-For code projects it also reads `architecture-map.md` — a route/module map that
-replaces repository scanning.
+In code projects it reads `architecture-map.md` before the first edit of code — a
+route/module map that replaces repository scanning.
 
 
 ## Quick Start

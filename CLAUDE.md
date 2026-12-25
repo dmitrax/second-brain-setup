@@ -15,7 +15,7 @@
 2. Read `~/Workspace/second-brain-vault/second-brain-setup/_PROJECT.md` — project overview
 3. Read `~/Workspace/second-brain-vault/second-brain-setup/taskboard.md` — everything above
    `## Backlog` in full, the queue by its headings, `## Done` not at all
-4. Read `~/Workspace/second-brain-vault/second-brain-setup/architecture-map.md` — file structure
+4. Before the first edit of code: `~/Workspace/second-brain-vault/second-brain-setup/architecture-map.md` — file structure
 5. Do not full-scan the vault or the repository. Use `_PROJECT.md`, the architecture
    map, and `grep` to find specific notes — never load whole folders.
 
@@ -155,8 +155,7 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
   "$VAULT" pull --rebase --autostash`, skipped silently when the vault is not a git repo or
   has no remote (a local-only vault is a supported setup). The vault is shared across
   machines and several of its files are append-only registries that every session on every
-  machine edits — `00-system/index.md`, `00-system/connections.md`, each project's
-  `_PROJECT.md` — so writing on top of a stale checkout conflicts at push time by
+  machine edits — `00-system/index.md`, each project's `_PROJECT.md` — so writing on top of a stale checkout conflicts at push time by
   construction, in exactly those files, every time; pull first and the same write is a
   fast-forward. Two failure modes to get right, both found the hard way on 2026-07-26 when
   three such files conflicted at once: an unreachable remote must **not** block the save
@@ -1222,8 +1221,12 @@ Run `/brain-save` — updates wiki, taskboard, session log, and architecture map
   it save a read: `SKILL.md` calls the file an index reached by grep, and grep is
   recursive, so an archive note in the vault is found identically. The one real cost of
   size is a session opening the file to append, which the command removes by not reading
-  it. What retires an entry is being **wrong**, which `/brain-lint` Step 4 already asks
-  for. This is the fourth threshold in this package proposed against a number that was
+  it. What retires an entry is being **wrong**.
+  **Since 2026-12-25 no command prescribes writing it**, on a preregistered measurement of
+  transcripts: 85 entries written, one read, none surfaced by a search. The command and
+  its checks stay for whoever adds an entry by hand; do not put the step back without a
+  measurement that somebody reads the file.
+  This is the fourth threshold in this package proposed against a number that was
   not the problem, after `_PROJECT.md` total size, the taskboard total, and the summed
   prose budget. Checked by preflight 46, including that no age threshold reappears in
   `lib/`, and by a derived enumeration — any instruction file telling a session to add a

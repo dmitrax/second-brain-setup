@@ -269,10 +269,11 @@ re-litigate. Created by `/brain-save` when a decision with rationale appears in 
 ## Tier navigation
 
 Do NOT full-scan the vault on every session. Use the index and search:
-- Tier 1 (always at start): CRITICAL_FACTS.md, _PROJECT.md, taskboard.md,
-  and architecture-map.md for code/mixed projects
-- Tier 2 (on demand): wiki/ notes relevant to the current task — find via the catalogue
-  (below), `index.md`, or a search
+- Tier 1 (always at start): CRITICAL_FACTS.md, _PROJECT.md, taskboard.md
+- Before the first edit of code, in a code/mixed project: architecture-map.md. A session
+  that edits no code does not read it
+- Tier 2 (on demand): wiki/ notes relevant to the current task — find via a search (below)
+  or `index.md`
 - Never load entire wiki/ folders when looking for one specific topic
 
 **Reading `taskboard.md` at start: everything above the first `## Backlog` in full, the
@@ -284,31 +285,17 @@ unfamiliar section there skips live tasks.
 `/brain-save` measures that part's weight (`taskboard read at start`), so the
 answer to a heavy top is moving work below `Backlog`, never reading less of it.
 
-**Before searching a project's notes, list them — `brain.sh catalog <vault> --project <p>`.**
-One line per note, newest first, and for each decision its standing: `accepted`,
-`superseded→<note>`, or `accepted+corrected` (still the authority, but a fact inside it
-has been retracted). A search answers "which notes contain this word"; the catalogue
-answers "what does this project know, and what of it still holds" — the second question
-has no other answer short of opening files. Without `--project` it prints one line per
-project: notes, decisions, how many are in force, how many retired, newest date.
+**A decision found by a search is checked for standing before it is followed.** Read its
+frontmatter: `status: superseded` means another note is the authority (`superseded-by:`
+names it), and `corrected-by:` means the decision holds but a fact inside it was retracted.
+A note can read as fully correct while either is true.
 
-It is generated on every call and stored nowhere, so it cannot fall out of sync with the
-notes; do not write its output into a file "for speed" — a stored index drifts and then
-lies, which is worse than no index. Two things it deliberately does not do: it never looks
-inside note bodies (that is what the search above is for), and it does not answer "what
-does the base know about this file of code" — that question has its own command, below.
-
-Standing is the part worth reading twice: a note can read as fully correct while one of its
-supporting facts is already retracted, and only a listing that shows `+corrected` makes that
-visible.
-
-**Before changing a file of code, ask what the vault knows about it — `brain.sh notes-for
-<vault> <path> [--project <p>]`.** One line per note that names the path literally, with a
-decision's standing exactly as the catalogue prints it; `sessions/`, `raw/` and archives
-are not searched. Nothing known is a `none:` line and exit 2, never silence — so "the vault
-has nothing on this file" is an answer you can act on, not an empty screen that might be a
-search that failed. Pass the most specific form of the path the notes are likely to use:
-the match is a literal substring.
+Two commands print standing for many notes at once. Use them when they help; neither is a
+step you owe:
+- `brain.sh catalog <vault> --project <p>` — one line per note, newest first, with each
+  decision's standing. Generated on every call: never save its output, a stored index drifts.
+- `brain.sh notes-for <vault> <path> [--project <p>]` — the notes that name a file of code
+  literally. Nothing known is a `none:` line and exit 2, never silence.
 
 **Searching the vault — always pick `-F` or `-E`, never a bare search.**
 A pattern given to `grep` with neither flag is read as a *basic* regex, where `|`,
@@ -357,7 +344,8 @@ when a count looks low, re-run the literal forms under `LC_ALL=C` and compare.
 
 
 [[wikilinks]] in note bodies build the Obsidian graph. Without them the graph is empty.
-connections.md is an index for Claude only. The graph lives in [[links]] inside notes.
+connections.md is a closed register of cross-project techniques: a search reaches it, no
+command adds to it. The graph lives in [[links]] inside notes.
 
 **When creating any wiki note:**
 - The `[[../_PROJECT|_PROJECT]] backlink is mandatory — it is how a note is reached from
